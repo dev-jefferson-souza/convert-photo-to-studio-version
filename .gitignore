@@ -1,17 +1,18 @@
-# See https://docs.github.com/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
+# =========================
+# Operating System Files
+# =========================
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
 
-# Compiled output
-/dist
-/tmp
-/out-tsc
-/bazel-out
-
-# Node
-/node_modules
-npm-debug.log
-yarn-error.log
-
+# =========================
 # IDEs and editors
+# =========================
 .idea/
 .project
 .classpath
@@ -19,6 +20,10 @@ yarn-error.log
 *.launch
 .settings/
 *.sublime-workspace
+*.swp
+*.swo
+*~
+*.bak
 
 # Visual Studio Code
 .vscode/*
@@ -29,16 +34,67 @@ yarn-error.log
 !.vscode/mcp.json
 .history/*
 
+# =========================
+# Frontend (Angular & Node.js)
+# =========================
+node_modules/
+frontend/node_modules/
+npm-debug.log
+yarn-error.log
+yarn-debug.log
+.pnpm-debug.log
+
+# Build outputs
+dist/
+frontend/dist/
+frontend/out-tsc/
+frontend/bazel-out/
+frontend/.angular/
+
 # Miscellaneous
-/.angular/cache
 .sass-cache/
-/connect.lock
-/coverage
-/libpeerconnection.log
+connect.lock
+coverage/
+frontend/coverage/
+libpeerconnection.log
 testem.log
-/typings
+typings/
 __screenshots__/
 
-# System files
-.DS_Store
-Thumbs.db
+# Environment files
+.env
+.env.local
+frontend/.env
+frontend/.env.local
+
+# =========================
+# Backend (Python & FastAPI)
+# =========================
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual Environments
+venv/
+env/
+ENV/
+backend/venv/
+backend/env/
+
+# Dependencies & Build
+backend/.pytest_cache/
+backend/htmlcov/
+backend/.coverage
+backend/.tox/
+backend/build/
+backend/dist/
+backend/eggs/
+backend/.eggs/
+*.egg-info/
+*.egg
+
+# Modelos locais (ONNX) baixados pelo rembg (caso estejam salvos localmente)
+*.onnx
+*.pth
+*.pt
