@@ -1,6 +1,7 @@
 fastapi
 uvicorn
-rembg[cpu]
+rembg
+onnxruntime-gpu
 opencv-python-headless
 python-multipart
 numpy

@@ -1,12 +1,34 @@
 """
-StudioApp Backend — Pipeline otimizado de remoção de fundo.
+StudioApp Backend — Pipeline de remoção de fundo com IA.
 
-Estratégia: birefnet-general-lite (rápido, ~200MB) +
-preservação da máscara soft da IA + pós-processamento mínimo.
+Estratégia: birefnet-general (modelo completo, ~500MB) +
+GPU CUDA (GTX 1650) + preservação da máscara soft da IA.
 """
 import io
 import gc
 import os
+import sys
+import glob
+
+# ═══════════════════════════════════════════════════════════════
+# CUDA DLL Registration (DEVE rodar ANTES de importar onnxruntime)
+# Os pacotes pip nvidia-cublas-cu12, nvidia-cudnn-cu12 etc instalam
+# as DLLs em venv/Lib/site-packages/nvidia/*/bin/
+# Precisamos registrá-las para que o onnxruntime as encontre.
+# ═══════════════════════════════════════════════════════════════
+_site_packages = os.path.join(os.path.dirname(sys.executable), '..', 'Lib', 'site-packages')
+_nvidia_dirs = glob.glob(os.path.join(_site_packages, 'nvidia', '*', 'bin'))
+for _d in _nvidia_dirs:
+    _abs = os.path.abspath(_d)
+    if os.path.isdir(_abs) and _abs not in os.environ.get('PATH', ''):
+        os.environ['PATH'] = _abs + os.pathsep + os.environ.get('PATH', '')
+        # Também registra via os.add_dll_directory (Python 3.8+, Windows)
+        if hasattr(os, 'add_dll_directory'):
+            try:
+                os.add_dll_directory(_abs)
+            except OSError:
+                pass
+
 import cv2
 import numpy as np
 import base64
@@ -44,9 +66,18 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# birefnet-general-lite: rápido (~2-3s) e já produz máscara soft
-# com gradientes naturais nas bordas. O segredo é NÃO destruir esses gradientes.
-session = new_session("birefnet-general-lite")
+# birefnet-general: modelo completo (~500MB) — muito mais preciso que o "lite"
+# na detecção de bordas finas, bases de manequim e detalhes complexos.
+# Com GPU CUDA (GTX 1650) a inferência leva ~1-2s ao invés de ~5s no CPU.
+session = new_session("birefnet-general")
+
+# Log do provider sendo usado (GPU vs CPU)
+providers = session.inner_session.get_providers()
+print(f"[StudioApp] ONNX Providers: {providers}")
+if 'CUDAExecutionProvider' in providers:
+    print("[StudioApp] GPU CUDA ativa - inferencia acelerada")
+else:
+    print("[StudioApp] Rodando em CPU - considere instalar onnxruntime-gpu corretamente")
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -205,24 +236,23 @@ async def process_image(file: UploadFile = File(...)):
     # 7. Color push (remove contaminação de cor nas bordas)
     img_clean = push_colors(img_bgr, a_refined)
 
-    # 8. Composição final
-    final_bgr = compose(img_clean, a_refined)
+    # 8. Composição final da imagem transparente
+    b_c, g_c, r_c = cv2.split(img_clean)
+    final_bgra = cv2.merge([b_c, g_c, r_c, a_refined])
 
     # 9. Exportação
-    final_rgb = cv2.cvtColor(final_bgr, cv2.COLOR_BGR2RGB)
-    final_pil = Image.fromarray(final_rgb)
+    final_pil = Image.fromarray(cv2.cvtColor(final_bgra, cv2.COLOR_BGRA2RGBA))
     buffered = io.BytesIO()
-    final_pil.save(buffered, format="JPEG", quality=JPEG_QUALITY,
-                   subsampling=0, progressive=True)
+    final_pil.save(buffered, format="PNG")
     img_str = base64.b64encode(buffered.getvalue()).decode("utf-8")
 
-    del output_image, contents, rgba_np, bgra, final_bgr
+    del output_image, contents, rgba_np, bgra, final_bgra
     gc.collect()
 
     elapsed = round(time.perf_counter() - t0, 2)
     print(f"[StudioApp] {elapsed}s | {original_size[0]}x{original_size[1]} | scale={scale:.2f}")
 
-    return {"status": "success", "image_base64": f"data:image/jpeg;base64,{img_str}"}
+    return {"status": "success", "image_base64": f"data:image/png;base64,{img_str}"}
 
 
 if __name__ == "__main__":
