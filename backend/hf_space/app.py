@@ -219,6 +219,17 @@ async def process_image(file: UploadFile = File(...)):
         }
 
 
+# Garante que as rotas FastAPI adicionadas a demo.app sejam preservadas pelo Gradio
+_orig_launch = demo.launch
+
+def _custom_launch(*args, **kwargs):
+    if not kwargs.get("_app"):
+        kwargs["_app"] = demo.app
+    return _orig_launch(*args, **kwargs)
+
+demo.launch = _custom_launch
+
 # No Hugging Face Gradio Spaces, usa-se demo.launch()
 if __name__ == "__main__":
     demo.launch()
+
