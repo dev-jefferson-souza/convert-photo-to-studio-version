@@ -107,7 +107,7 @@ def push_colors(img_bgr: np.ndarray, alpha: np.ndarray) -> np.ndarray:
     return result
 
 
-def execute_background_removal(input_image: Image.Image) -> tuple[str, Image.Image]:
+def _core_background_removal(input_image: Image.Image) -> tuple[str, Image.Image]:
     """Executa o pipeline completo de remoção e refinamento de fundo."""
     original_size = input_image.size
     inference_image, scale = downscale_for_inference(input_image)
@@ -149,10 +149,18 @@ def execute_background_removal(input_image: Image.Image) -> tuple[str, Image.Ima
     return img_str, result_pil
 
 
+# Aplica o decorator @spaces.GPU se estiver no ambiente ZeroGPU do Hugging Face
+# Isso garante que tanto a API REST quanto o Gradio recebam alocação de hardware prioritário
+if has_spaces:
+    execute_background_removal = spaces.GPU(_core_background_removal)
+else:
+    execute_background_removal = _core_background_removal
+
+
 # ═══════════════════════════════════════════════════════════════
 # INTERFACE VISUAL GRADIO
 # ═══════════════════════════════════════════════════════════════
-def _gradio_infer_core(img):
+def gradio_infer(img):
     if img is None:
         return None
     if isinstance(img, np.ndarray):
@@ -161,12 +169,6 @@ def _gradio_infer_core(img):
         pil_img = img.convert("RGBA")
     _, result_pil = execute_background_removal(pil_img)
     return result_pil
-
-# Aplica o decorator @spaces.GPU se estiver no ambiente ZeroGPU do Hugging Face
-if has_spaces:
-    gradio_infer = spaces.GPU(_gradio_infer_core)
-else:
-    gradio_infer = _gradio_infer_core
 
 
 with gr.Blocks(title="StudioApp — BiRefNet API") as demo:
@@ -210,7 +212,8 @@ async def process_image(file: UploadFile = File(...)):
         contents = await file.read()
         input_image = Image.open(io.BytesIO(contents)).convert("RGBA")
 
-        img_str, _ = execute_background_removal(input_image)
+        # Executa no threadpool para não travar o loop de eventos e permitir o ZeroGPU operar
+        img_str, _ = await asyncio.to_thread(execute_background_removal, input_image)
 
         elapsed = round(time.perf_counter() - t0, 2)
         print(f"[StudioApp Space] {elapsed}s | {input_image.size[0]}x{input_image.size[1]}")
