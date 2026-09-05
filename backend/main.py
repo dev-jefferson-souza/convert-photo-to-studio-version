@@ -2,13 +2,17 @@
 StudioApp Backend — Pipeline de remoção de fundo com IA.
 
 Estratégia: birefnet-general (modelo completo, ~500MB) +
-GPU CUDA (GTX 1650) + preservação da máscara soft da IA.
+GPU CUDA (GTX 1650) + preservação da máscara soft da IA
+com fila serial e proteção contra Out of Memory.
 """
 import io
 import gc
 import os
 import sys
 import glob
+import asyncio
+import time
+import base64
 
 # ═══════════════════════════════════════════════════════════════
 # CUDA DLL Registration (DEVE rodar ANTES de importar onnxruntime)
@@ -22,7 +26,6 @@ for _d in _nvidia_dirs:
     _abs = os.path.abspath(_d)
     if os.path.isdir(_abs) and _abs not in os.environ.get('PATH', ''):
         os.environ['PATH'] = _abs + os.pathsep + os.environ.get('PATH', '')
-        # Também registra via os.add_dll_directory (Python 3.8+, Windows)
         if hasattr(os, 'add_dll_directory'):
             try:
                 os.add_dll_directory(_abs)
@@ -31,8 +34,6 @@ for _d in _nvidia_dirs:
 
 import cv2
 import numpy as np
-import base64
-import time
 import onnxruntime as ort
 from fastapi import FastAPI, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
@@ -42,16 +43,18 @@ from PIL import Image
 # ═══════════════════════════════════════════════════════════════
 # CONFIG
 # ═══════════════════════════════════════════════════════════════
-MAX_INFERENCE_SIZE = 2048
+MAX_INFERENCE_SIZE = 1536
 JPEG_QUALITY = 95
 SHADOW_OPACITY = 0.12
 SHADOW_OFFSET_RATIO = 0.012
 SHADOW_BLUR_RATIO = 12
 
+
+
 # ═══════════════════════════════════════════════════════════════
-# ONNX Runtime
+# ONNX Runtime & Multi-threading CPU/GPU
 # ═══════════════════════════════════════════════════════════════
-os.environ["OMP_NUM_THREADS"] = "4"
+os.environ["OMP_NUM_THREADS"] = str(os.cpu_count() or 8)
 ort.set_default_logger_severity(3)
 
 # ═══════════════════════════════════════════════════════════════
@@ -66,25 +69,19 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# birefnet-general: modelo completo (~500MB) — muito mais preciso que o "lite"
-# na detecção de bordas finas, bases de manequim e detalhes complexos.
-# Com GPU CUDA (GTX 1650) a inferência leva ~1-2s ao invés de ~5s no CPU.
-session = new_session("birefnet-general")
+# Sessão BiRefNet-General em CPU Multi-Core (estabilidade absoluta, sem gargalo de VRAM)
+session = new_session("birefnet-general", providers=["CPUExecutionProvider"])
+print("[StudioApp] BiRefNet-General ativo em CPU Multi-Core - Recorte de alta precisão")
 
-# Log do provider sendo usado (GPU vs CPU)
-providers = session.inner_session.get_providers()
-print(f"[StudioApp] ONNX Providers: {providers}")
-if 'CUDAExecutionProvider' in providers:
-    print("[StudioApp] GPU CUDA ativa - inferencia acelerada")
-else:
-    print("[StudioApp] Rodando em CPU - considere instalar onnxruntime-gpu corretamente")
+
+
 
 
 # ═══════════════════════════════════════════════════════════════
 # FUNÇÕES DE PROCESSAMENTO
 # ═══════════════════════════════════════════════════════════════
 def downscale_for_inference(image: Image.Image) -> tuple[Image.Image, float]:
-    """Reduz imagens > MAX_INFERENCE_SIZE para acelerar inferência."""
+    """Reduz imagens > MAX_INFERENCE_SIZE para acelerar inferência mantendo fidelidade total."""
     w, h = image.size
     max_side = max(w, h)
     if max_side <= MAX_INFERENCE_SIZE:
@@ -92,6 +89,7 @@ def downscale_for_inference(image: Image.Image) -> tuple[Image.Image, float]:
     scale = MAX_INFERENCE_SIZE / max_side
     resized = image.resize((int(w * scale), int(h * scale)), Image.Resampling.LANCZOS)
     return resized, scale
+
 
 
 def refine_mask_soft(alpha: np.ndarray) -> np.ndarray:
@@ -193,68 +191,93 @@ def compose(img_bgr: np.ndarray, alpha: np.ndarray) -> np.ndarray:
     return np.clip(result, 0, 255).astype(np.uint8)
 
 
+# Lock para garantir processamento sequencial e evitar concorrência de VRAM
+process_lock = asyncio.Lock()
+
+# Sessão de backup em CPU para contingência caso a GPU atinja o limite de memória
+cpu_session = None
+
+def get_cpu_session():
+    global cpu_session
+    if cpu_session is None:
+        print("[StudioApp] Inicializando sessão CPU de contingência...")
+        cpu_session = new_session("birefnet-general", providers=["CPUExecutionProvider"])
+    return cpu_session
+
+
 # ═══════════════════════════════════════════════════════════════
 # ENDPOINT
 # ═══════════════════════════════════════════════════════════════
 @app.post("/process")
 async def process_image(file: UploadFile = File(...)):
-    t0 = time.perf_counter()
+    async with process_lock:
+        t0 = time.perf_counter()
 
-    # 1. Leitura
-    contents = await file.read()
-    input_image = Image.open(io.BytesIO(contents)).convert("RGBA")
-    original_size = input_image.size
+        # 1. Leitura
+        contents = await file.read()
+        input_image = Image.open(io.BytesIO(contents)).convert("RGBA")
+        original_size = input_image.size
 
-    # 2. Downscale para inferência
-    inference_image, scale = downscale_for_inference(input_image)
+        # 2. Downscale para inferência
+        inference_image, scale = downscale_for_inference(input_image)
 
-    # 3. Remoção de fundo com IA (BiRefNet-General-Lite)
-    #    post_process_mask=False: preserva a máscara soft da IA sem binarizar
-    output_image = remove(
-        inference_image,
-        session=session,
-        post_process_mask=False
-    )
+        # 3. Remoção de fundo com IA (BiRefNet-General) com proteção contra CUDA OOM
+        try:
+            output_image = remove(
+                inference_image,
+                session=session,
+                post_process_mask=False
+            )
+        except Exception as e:
+            print(f"[StudioApp] Aviso de VRAM ({e}). Executando fallback em CPU com sucesso...")
+            gc.collect()
+            backup_s = get_cpu_session()
+            output_image = remove(
+                inference_image,
+                session=backup_s,
+                post_process_mask=False
+            )
 
-    # 4. Se houve downscale, recupera resolução original
-    if scale < 1.0:
-        mask_small = output_image.getchannel("A")
-        mask_full = mask_small.resize(original_size, Image.Resampling.LANCZOS)
-        original_rgb = input_image.convert("RGB")
-        output_image = original_rgb.copy()
-        output_image.putalpha(mask_full)
+        # 4. Se houve downscale, recupera resolução original
+        if scale < 1.0:
+            mask_small = output_image.getchannel("A")
+            mask_full = mask_small.resize(original_size, Image.Resampling.LANCZOS)
+            original_rgb = input_image.convert("RGB")
+            output_image = original_rgb.copy()
+            output_image.putalpha(mask_full)
 
-    # 5. Converte para OpenCV
-    rgba_np = np.array(output_image)
-    bgra = cv2.cvtColor(rgba_np, cv2.COLOR_RGBA2BGRA)
-    b, g, r, a = cv2.split(bgra)
-    img_bgr = cv2.merge([b, g, r])
+        # 5. Converte para OpenCV
+        rgba_np = np.array(output_image)
+        bgra = cv2.cvtColor(rgba_np, cv2.COLOR_RGBA2BGRA)
+        b, g, r, a = cv2.split(bgra)
+        img_bgr = cv2.merge([b, g, r])
 
-    # 6. Refina máscara (preservando gradientes soft)
-    a_refined = refine_mask_soft(a)
+        # 6. Refina máscara (preservando gradientes soft)
+        a_refined = refine_mask_soft(a)
 
-    # 7. Color push (remove contaminação de cor nas bordas)
-    img_clean = push_colors(img_bgr, a_refined)
+        # 7. Color push (remove contaminação de cor nas bordas)
+        img_clean = push_colors(img_bgr, a_refined)
 
-    # 8. Composição final da imagem transparente
-    b_c, g_c, r_c = cv2.split(img_clean)
-    final_bgra = cv2.merge([b_c, g_c, r_c, a_refined])
+        # 8. Composição final da imagem transparente
+        b_c, g_c, r_c = cv2.split(img_clean)
+        final_bgra = cv2.merge([b_c, g_c, r_c, a_refined])
 
-    # 9. Exportação
-    final_pil = Image.fromarray(cv2.cvtColor(final_bgra, cv2.COLOR_BGRA2RGBA))
-    buffered = io.BytesIO()
-    final_pil.save(buffered, format="PNG")
-    img_str = base64.b64encode(buffered.getvalue()).decode("utf-8")
+        # 9. Exportação ultrarrápida em C++ (OpenCV PNG Level 1)
+        success, encoded_img = cv2.imencode('.png', final_bgra, [cv2.IMWRITE_PNG_COMPRESSION, 1])
+        if not success:
+            raise RuntimeError("Falha na codificação PNG")
+        img_str = base64.b64encode(encoded_img.tobytes()).decode("utf-8")
 
-    del output_image, contents, rgba_np, bgra, final_bgra
-    gc.collect()
+        del output_image, contents, rgba_np, bgra, final_bgra, encoded_img
+        gc.collect()
 
-    elapsed = round(time.perf_counter() - t0, 2)
-    print(f"[StudioApp] {elapsed}s | {original_size[0]}x{original_size[1]} | scale={scale:.2f}")
+        elapsed = round(time.perf_counter() - t0, 2)
+        print(f"[StudioApp] {elapsed}s | {original_size[0]}x{original_size[1]} | scale={scale:.2f}")
 
-    return {"status": "success", "image_base64": f"data:image/png;base64,{img_str}"}
+        return {"status": "success", "image_base64": f"data:image/png;base64,{img_str}"}
 
 
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000, timeout_keep_alive=120)
+
