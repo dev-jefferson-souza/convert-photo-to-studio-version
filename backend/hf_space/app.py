@@ -1,5 +1,5 @@
 """
-StudioApp Backend — Hugging Face Spaces (Gradio + FastAPI)
+StudioApp Backend — Hugging Face Spaces (Gradio + FastAPI + ZeroGPU)
 Modelo: BiRefNet-General (Alta fidelidade, preservação de bordas suaves)
 """
 import io
@@ -11,31 +11,24 @@ import base64
 import asyncio
 import numpy as np
 from PIL import Image
-from fastapi import FastAPI, UploadFile, File
+from fastapi import UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from rembg import remove, new_session
 import gradio as gr
 
+# Tenta importar suporte a ZeroGPU do Hugging Face
+try:
+    import spaces
+    has_spaces = True
+except ImportError:
+    has_spaces = False
+
 # ═══════════════════════════════════════════════════════════════
-# CONFIGURAÇÕES
+# CONFIGURAÇÕES & MODELO
 # ═══════════════════════════════════════════════════════════════
 MAX_INFERENCE_SIZE = 1536
 os.environ["OMP_NUM_THREADS"] = str(os.cpu_count() or 4)
 
-# ═══════════════════════════════════════════════════════════════
-# FASTAPI APP & CORS
-# ═══════════════════════════════════════════════════════════════
-app = FastAPI(title="StudioApp BiRefNet Backend")
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-# Inicializa sessão BiRefNet-General em CPU Multi-Core
 print("[StudioApp] Inicializando BiRefNet-General...")
 session = new_session("birefnet-general", providers=["CPUExecutionProvider"])
 print("[StudioApp] BiRefNet-General carregado e pronto!")
@@ -105,14 +98,6 @@ def push_colors(img_bgr: np.ndarray, alpha: np.ndarray) -> np.ndarray:
     if not np.any(solid_mask):
         return img_bgr
 
-    dist_transform, labels = cv2.distanceTransformWithLabels(
-        cv2.bitwise_not(solid_mask), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL
-    )
-
-    solid_coords = np.argwhere(solid_mask > 0)
-    if len(solid_coords) == 0:
-        return img_bgr
-
     edge_dilated = cv2.dilate(
         edge_zone, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)), iterations=1
     )
@@ -165,14 +150,58 @@ def execute_background_removal(input_image: Image.Image) -> tuple[str, Image.Ima
 
 
 # ═══════════════════════════════════════════════════════════════
-# ROTAS FASTAPI (Consumidas pelo Front-end Angular)
+# INTERFACE VISUAL GRADIO
 # ═══════════════════════════════════════════════════════════════
-@app.get("/health")
+def _gradio_infer_core(img):
+    if img is None:
+        return None
+    if isinstance(img, np.ndarray):
+        pil_img = Image.fromarray(img).convert("RGBA")
+    else:
+        pil_img = img.convert("RGBA")
+    _, result_pil = execute_background_removal(pil_img)
+    return result_pil
+
+# Aplica o decorator @spaces.GPU se estiver no ambiente ZeroGPU do Hugging Face
+if has_spaces:
+    gradio_infer = spaces.GPU(_gradio_infer_core)
+else:
+    gradio_infer = _gradio_infer_core
+
+
+with gr.Blocks(title="StudioApp — BiRefNet API") as demo:
+    gr.Markdown("# 📸 StudioApp — BiRefNet Background Removal")
+    gr.Markdown(
+        "API oficial ativa em `/process`. Teste interativamente fotos abaixo:"
+    )
+    with gr.Row():
+        with gr.Column():
+            input_component = gr.Image(type="pil", label="Foto Original")
+            btn = gr.Button("Remover Fundo (BiRefNet)", variant="primary")
+        with gr.Column():
+            output_component = gr.Image(type="pil", label="Resultado Transparente")
+
+    btn.click(fn=gradio_infer, inputs=input_component, outputs=output_component)
+
+
+# ═══════════════════════════════════════════════════════════════
+# ATIVAÇÃO DO FASTAPI & CORS (Dentro do demo.app do Gradio)
+# ═══════════════════════════════════════════════════════════════
+demo.app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@demo.app.get("/health")
 def health_check():
     return {"status": "ok", "engine": "BiRefNet-General"}
 
 
-@app.post("/process")
+@demo.app.post("/process")
 async def process_image(file: UploadFile = File(...)):
     async with process_lock:
         t0 = time.perf_counter()
@@ -190,37 +219,6 @@ async def process_image(file: UploadFile = File(...)):
         }
 
 
-# ═══════════════════════════════════════════════════════════════
-# INTERFACE VISUAL GRADIO (Acessível ao abrir o Space no navegador)
-# ═══════════════════════════════════════════════════════════════
-def gradio_infer(img):
-    if img is None:
-        return None
-    if isinstance(img, np.ndarray):
-        pil_img = Image.fromarray(img).convert("RGBA")
-    else:
-        pil_img = img.convert("RGBA")
-    _, result_pil = execute_background_removal(pil_img)
-    return result_pil
-
-
-with gr.Blocks(title="StudioApp — BiRefNet API") as demo:
-    gr.Markdown("# 📸 StudioApp — BiRefNet Background Removal")
-    gr.Markdown(
-        "API oficial ativa em `/process`. Teste interativamente fotos abaixo:"
-    )
-    with gr.Row():
-        with gr.Column():
-            input_component = gr.Image(type="pil", label="Foto Original")
-            btn = gr.Button("Remover Fundo (BiRefNet)", variant="primary")
-        with gr.Column():
-            output_component = gr.Image(type="pil", label="Resultado Transparente")
-
-    btn.click(fn=gradio_infer, inputs=input_component, outputs=output_component)
-
-# Monta o Gradio sobre o FastAPI (rotas FastAPI têm prioridade)
-app = gr.mount_gradio_app(app, demo, path="/")
-
+# No Hugging Face Gradio Spaces, usa-se demo.launch()
 if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=7860)
+    demo.launch()
