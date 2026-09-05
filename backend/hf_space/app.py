@@ -27,11 +27,21 @@ except ImportError:
 # CONFIGURAÇÕES & MODELO
 # ═══════════════════════════════════════════════════════════════
 MAX_INFERENCE_SIZE = 1536
-os.environ["OMP_NUM_THREADS"] = str(os.cpu_count() or 4)
+_session = None
 
-print("[StudioApp] Inicializando BiRefNet-General...")
-session = new_session("birefnet-general", providers=["CPUExecutionProvider"])
-print("[StudioApp] BiRefNet-General carregado e pronto!")
+def get_session():
+    global _session
+    if _session is None:
+        providers = ["CUDAExecutionProvider", "CPUExecutionProvider"]
+        print(f"[StudioApp] Inicializando BiRefNet-General com providers: {providers}...")
+        try:
+            _session = new_session("birefnet-general", providers=providers)
+            print("[StudioApp] BiRefNet-General carregado com sucesso!")
+        except Exception as e:
+            print(f"[StudioApp] Falha ao carregar com CUDA ({e}), fallback para CPU...")
+            _session = new_session("birefnet-general", providers=["CPUExecutionProvider"])
+            print("[StudioApp] BiRefNet-General carregado em CPU como fallback!")
+    return _session
 
 process_lock = asyncio.Lock()
 
@@ -114,7 +124,7 @@ def _core_background_removal(input_image: Image.Image) -> tuple[str, Image.Image
 
     output_image = remove(
         inference_image,
-        session=session,
+        session=get_session(),
         post_process_mask=False
     )
 
