@@ -35,7 +35,7 @@ for _d in _nvidia_dirs:
 import cv2
 import numpy as np
 import onnxruntime as ort
-from fastapi import FastAPI, UploadFile, File
+from fastapi import FastAPI, UploadFile, File, Response
 from fastapi.middleware.cors import CORSMiddleware
 from rembg import remove, new_session
 from PIL import Image
@@ -266,7 +266,7 @@ async def process_image(file: UploadFile = File(...)):
         success, encoded_img = cv2.imencode('.png', final_bgra, [cv2.IMWRITE_PNG_COMPRESSION, 1])
         if not success:
             raise RuntimeError("Falha na codificação PNG")
-        img_str = base64.b64encode(encoded_img.tobytes()).decode("utf-8")
+        png_bytes = encoded_img.tobytes()
 
         del output_image, contents, rgba_np, bgra, final_bgra, encoded_img
         gc.collect()
@@ -274,7 +274,7 @@ async def process_image(file: UploadFile = File(...)):
         elapsed = round(time.perf_counter() - t0, 2)
         print(f"[StudioApp] {elapsed}s | {original_size[0]}x{original_size[1]} | scale={scale:.2f}")
 
-        return {"status": "success", "image_base64": f"data:image/png;base64,{img_str}"}
+        return Response(content=png_bytes, media_type="image/png")
 
 
 if __name__ == "__main__":

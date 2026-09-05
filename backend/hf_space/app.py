@@ -11,7 +11,7 @@ import base64
 import asyncio
 import numpy as np
 from PIL import Image
-from fastapi import UploadFile, File
+from fastapi import UploadFile, File, Response
 from fastapi.middleware.cors import CORSMiddleware
 from rembg import remove, new_session
 import gradio as gr
@@ -146,17 +146,17 @@ def _core_background_removal(input_image: Image.Image) -> tuple[str, Image.Image
     b_c, g_c, r_c = cv2.split(img_clean)
     final_bgra = cv2.merge([b_c, g_c, r_c, a_refined])
 
-    # Gera Base64
+    # Gera PNG binário
     success, encoded_img = cv2.imencode('.png', final_bgra, [cv2.IMWRITE_PNG_COMPRESSION, 1])
     if not success:
         raise RuntimeError("Falha na codificação PNG")
-    img_str = base64.b64encode(encoded_img.tobytes()).decode("utf-8")
+    png_bytes = encoded_img.tobytes()
 
     # Gera PIL Image para preview no Gradio
     final_rgba = cv2.cvtColor(final_bgra, cv2.COLOR_BGRA2RGBA)
     result_pil = Image.fromarray(final_rgba)
 
-    return img_str, result_pil
+    return png_bytes, result_pil
 
 
 # Aplica o decorator @spaces.GPU se estiver no ambiente ZeroGPU do Hugging Face
@@ -223,15 +223,12 @@ async def process_image(file: UploadFile = File(...)):
         input_image = Image.open(io.BytesIO(contents)).convert("RGBA")
 
         # Executa no threadpool para não travar o loop de eventos e permitir o ZeroGPU operar
-        img_str, _ = await asyncio.to_thread(execute_background_removal, input_image)
+        png_bytes, _ = await asyncio.to_thread(execute_background_removal, input_image)
 
         elapsed = round(time.perf_counter() - t0, 2)
         print(f"[StudioApp Space] {elapsed}s | {input_image.size[0]}x{input_image.size[1]}")
 
-        return {
-            "status": "success",
-            "image_base64": f"data:image/png;base64,{img_str}"
-        }
+        return Response(content=png_bytes, media_type="image/png")
 
 
 # Garante que as rotas FastAPI adicionadas a demo.app sejam preservadas pelo Gradio

@@ -119,6 +119,16 @@ export class AppComponent {
   readonly isDownloadingModel = signal(false);
   private modelReady = false;
 
+  // ─── Resolução Alvo (1440p vs Original) ─────────────────
+  readonly targetResolution = signal<'1440p' | 'original'>(
+    (localStorage.getItem('target_resolution') as '1440p' | 'original') || '1440p'
+  );
+
+  setTargetResolution(res: '1440p' | 'original') {
+    this.targetResolution.set(res);
+    localStorage.setItem('target_resolution', res);
+  }
+
   // ─── Textos dinâmicos de loading ──────────────────────────
   readonly loadingText = signal('Processando imagem...');
   readonly isTextFading = signal(false);
@@ -277,12 +287,69 @@ export class AppComponent {
   }
 
   /**
-   * Envia a imagem original inteira para o Backend (Hugging Face Spaces em Prod ou Localhost em Dev)
-   * e recebe a imagem transparente (PNG) de volta.
+   * Prepara o arquivo para upload: se a resolução alvo for 1440p e a imagem
+   * for maior que 2560px, redimensiona no navegador para otimizar tráfego.
+   */
+  private async prepareFileForUpload(file: File): Promise<File> {
+    if (this.targetResolution() === 'original') {
+      return file;
+    }
+
+    return new Promise<File>((resolve) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const maxSide = Math.max(img.naturalWidth, img.naturalHeight);
+        const TARGET_MAX = 2560; // Padrão 1440p / 2K
+
+        if (maxSide <= TARGET_MAX) {
+          resolve(file);
+          return;
+        }
+
+        const scale = TARGET_MAX / maxSide;
+        const targetW = Math.round(img.naturalWidth * scale);
+        const targetH = Math.round(img.naturalHeight * scale);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(file);
+          return;
+        }
+
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+
+        canvas.toBlob((blob) => {
+          if (!blob) {
+            resolve(file);
+            return;
+          }
+          const resizedFile = new File([blob], file.name, { type: file.type || 'image/jpeg' });
+          resolve(resizedFile);
+        }, file.type || 'image/jpeg', 0.95);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve(file);
+      };
+      img.src = url;
+    });
+  }
+
+  /**
+   * Envia a imagem para o Backend (Hugging Face Spaces em Prod ou Localhost em Dev)
+   * e recebe a imagem transparente (PNG direto ou Base64) de volta.
    */
   private async processRemotely(file: File): Promise<{ transparentUrl: string, studioImage: string }> {
+    const fileToUpload = await this.prepareFileForUpload(file);
     const formData = new FormData();
-    formData.append('file', file);
+    formData.append('file', fileToUpload);
 
     try {
       const response = await fetch(environment.apiUrl, {
@@ -294,14 +361,20 @@ export class AppComponent {
         throw new Error(`Erro do servidor: ${response.statusText}`);
       }
 
-      const data = await response.json();
-      if (data.status !== 'success') {
-        throw new Error('Falha no processamento da imagem');
-      }
+      const contentType = response.headers.get('content-type') || '';
+      let transparentBlob: Blob;
 
-      // Converte Base64 (PNG transparente) de volta para Blob
-      const base64Response = await fetch(data.image_base64);
-      const transparentBlob = await base64Response.blob();
+      if (contentType.includes('application/json')) {
+        const data = await response.json();
+        if (data.status !== 'success') {
+          throw new Error('Falha no processamento da imagem');
+        }
+        const base64Response = await fetch(data.image_base64);
+        transparentBlob = await base64Response.blob();
+      } else {
+        // Resposta binária direta (PNG/WebP)
+        transparentBlob = await response.blob();
+      }
 
       const transparentUrl = URL.createObjectURL(transparentBlob);
       const studioImage = await composeStudioImage(transparentBlob);

@@ -20,19 +20,32 @@
     </div>
 
     <div class="flex items-center gap-3">
-      <!-- Dark mode toggle -->
-      <button (click)="toggleTheme()" class="p-2 rounded-full transition-colors"
-              [ngClass]="isDarkMode() ? 'bg-zinc-900 text-yellow-400 hover:bg-zinc-800' : 'bg-gray-100 text-zinc-600 hover:bg-gray-200'">
-        @if (isDarkMode()) {
-          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-          </svg>
-        } @else {
-          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-          </svg>
-        }
-      </button>
+      <!-- Seletor de Resolução -->
+      <div class="flex items-center gap-2">
+        <div class="flex items-center p-0.5 rounded-lg border text-xs"
+             [ngClass]="isDarkMode() ? 'bg-zinc-900 border-zinc-800' : 'bg-gray-100 border-gray-200'">
+          <button (click)="setTargetResolution('1440p')"
+                  type="button"
+                  title="Otimizado para web e redes sociais (2560px máx)"
+                  class="px-2.5 py-1 rounded-md font-medium transition-all"
+                  [ngClass]="targetResolution() === '1440p'
+                    ? (isDarkMode() ? 'bg-zinc-800 text-white shadow-sm' : 'bg-white text-gray-900 shadow-sm')
+                    : (isDarkMode() ? 'text-zinc-400 hover:text-zinc-200' : 'text-gray-500 hover:text-gray-900')">
+            1440p
+          </button>
+          <button (click)="setTargetResolution('original')"
+                  type="button"
+                  title="Resolução máxima original da câmera"
+                  class="px-2.5 py-1 rounded-md font-medium transition-all"
+                  [ngClass]="targetResolution() === 'original'
+                    ? (isDarkMode() ? 'bg-zinc-800 text-white shadow-sm' : 'bg-white text-gray-900 shadow-sm')
+                    : (isDarkMode() ? 'text-zinc-400 hover:text-zinc-200' : 'text-gray-500 hover:text-gray-900')">
+            Original
+          </button>
+        </div>
+      </div>
+
+      <div class="h-4 w-px hidden sm:block" [ngClass]="isDarkMode() ? 'bg-zinc-800' : 'bg-gray-200'"></div>
 
       @if (hasImages()) {
         <!-- Adicionar mais fotos -->
@@ -54,6 +67,20 @@
           Limpar
         </button>
       }
+
+      <!-- Dark mode toggle -->
+      <button (click)="toggleTheme()" class="p-2 rounded-full transition-colors"
+              [ngClass]="isDarkMode() ? 'bg-zinc-900 text-yellow-400 hover:bg-zinc-800' : 'bg-gray-100 text-zinc-600 hover:bg-gray-200'">
+        @if (isDarkMode()) {
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+        } @else {
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        }
+      </button>
     </div>
   </header>
 
