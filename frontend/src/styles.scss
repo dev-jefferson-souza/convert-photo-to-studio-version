@@ -2,10 +2,53 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
+/* Escala tipográfica e rem adaptativa para Windows 125%/150% e laptops 1080p */
+html {
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Telas Full HD com escala de 125% (viewport de ~1536px largura ou altura útil <= 880px) */
+@media screen and (max-height: 880px), screen and (max-width: 1536px) {
+  html {
+    font-size: 14.5px;
+  }
+}
+
+/* Telas com altura muito restrita (laptops 768p ou janelas compactas) */
+@media screen and (max-height: 760px), screen and (max-width: 1280px) {
+  html {
+    font-size: 13.5px;
+  }
+}
+
+/* Mobile (smartphones < 640px) */
+@media screen and (max-width: 640px) {
+  html {
+    font-size: 14px;
+  }
+}
+
+html, body {
   margin: 0;
+  padding: 0;
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+
+body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   background-color: #f3f4f6; /* gray-100 */
+}
+
+/* Scrollbar horizontal suave para toolbars no mobile */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 .bg-checkerboard {
