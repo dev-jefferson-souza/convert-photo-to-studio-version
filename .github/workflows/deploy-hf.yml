@@ -1,0 +1,43 @@
+name: Sync to Hugging Face Hub
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/hf_space/**'
+      - '.github/workflows/deploy-hf.yml'
+  workflow_dispatch:
+
+jobs:
+  sync-to-hub:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Push to Hugging Face Spaces
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git config --global user.name "github-actions[bot]"
+          
+          echo "Clonando repositório do Hugging Face Space..."
+          git clone https://jeffersonsouza:$HF_TOKEN@huggingface.co/spaces/jeffersonsouza/convert-photo-to-studio-backend hf_repo
+          
+          echo "Copiando arquivos de deploy..."
+          cp backend/hf_space/app.py hf_repo/app.py
+          cp backend/hf_space/requirements.txt hf_repo/requirements.txt
+          
+          cd hf_repo
+          git add app.py requirements.txt
+          
+          if git diff --staged --quiet; then
+            echo "Nenhuma mudança detectada nos arquivos."
+          else
+            git commit -m "Deploy automático via GitHub Actions (${{ github.sha }})"
+            git push origin main
+            echo "Deploy concluído com sucesso no Hugging Face Space!"
+          fi

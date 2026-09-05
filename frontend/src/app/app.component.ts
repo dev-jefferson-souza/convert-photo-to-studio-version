@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, signal } from '@angular/core';
 import JSZip from 'jszip';
+import { environment } from '../environments/environment';
 import {
   composeStudioImage,
   composeAlignedOriginalImage,
@@ -276,7 +277,7 @@ export class AppComponent {
   }
 
   /**
-   * Envia a imagem original inteira para o Backend Python
+   * Envia a imagem original inteira para o Backend (Hugging Face Spaces em Prod ou Localhost em Dev)
    * e recebe a imagem transparente (PNG) de volta.
    */
   private async processRemotely(file: File): Promise<{ transparentUrl: string, studioImage: string }> {
@@ -284,7 +285,7 @@ export class AppComponent {
     formData.append('file', file);
 
     try {
-      const response = await fetch('http://localhost:8000/process', {
+      const response = await fetch(environment.apiUrl, {
         method: 'POST',
         body: formData
       });
