@@ -222,13 +222,27 @@ async def process_image(file: UploadFile = File(...)):
         contents = await file.read()
         input_image = Image.open(io.BytesIO(contents)).convert("RGBA")
 
-        # Executa no threadpool para não travar o loop de eventos e permitir o ZeroGPU operar
-        png_bytes, _ = await asyncio.to_thread(execute_background_removal, input_image)
+        used_fallback = False
+        try:
+            # 1. Tenta executar na GPU Nvidia A10G (ZeroGPU)
+            png_bytes, _ = await asyncio.to_thread(execute_background_removal, input_image)
+        except Exception as e:
+            print(f"[StudioApp Space] ZeroGPU indisponível ou cota esgotada ({e}). Fallback para CPU...")
+            used_fallback = True
+            # 2. Fallback resiliente para CPU (garante que o serviço nunca falhe)
+            png_bytes, _ = await asyncio.to_thread(_core_background_removal, input_image)
 
         elapsed = round(time.perf_counter() - t0, 2)
-        print(f"[StudioApp Space] {elapsed}s | {input_image.size[0]}x{input_image.size[1]}")
+        engine_name = "cpu" if used_fallback else "gpu"
+        print(f"[StudioApp Space] {elapsed}s | {engine_name} | {input_image.size[0]}x{input_image.size[1]}")
 
-        return Response(content=png_bytes, media_type="image/png")
+        headers = {
+            "X-Compute-Engine": engine_name,
+            "X-Quota-Exceeded": "true" if used_fallback else "false",
+            "Access-Control-Expose-Headers": "X-Compute-Engine, X-Quota-Exceeded"
+        }
+
+        return Response(content=png_bytes, media_type="image/png", headers=headers)
 
 
 # Garante que as rotas FastAPI adicionadas a demo.app sejam preservadas pelo Gradio

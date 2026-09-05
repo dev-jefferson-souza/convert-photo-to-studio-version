@@ -128,6 +128,29 @@
     <!-- ═══ WORKSPACE (Tem imagens) ═══ -->
     @if (hasImages()) {
 
+      <!-- Aviso de Fallback de Hardware (Cota ZeroGPU atingida) -->
+      @if (isCpuFallbackActive()) {
+        <div class="w-full max-w-6xl mb-4 p-3 rounded-xl border text-xs flex items-center justify-between transition-all fade-in"
+             [ngClass]="isDarkMode()
+               ? 'bg-amber-500/10 border-amber-500/20 text-amber-200/90'
+               : 'bg-amber-50 border-amber-200/80 text-amber-900'">
+          <div class="flex items-center gap-2.5">
+            <svg class="w-4 h-4 shrink-0 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <span>Limite de aceleração por GPU atingido. O processamento continuará em modo econômico (CPU) e levará mais tempo por foto.</span>
+          </div>
+          <button (click)="isCpuFallbackActive.set(false)"
+                  type="button"
+                  class="opacity-60 hover:opacity-100 transition-opacity p-1 ml-2"
+                  title="Fechar aviso">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      }
+
       <!-- Barra de progresso -->
       <div class="w-full max-w-6xl mb-6 fade-in">
         <div class="flex items-center justify-between mb-2">

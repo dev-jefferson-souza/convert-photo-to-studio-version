@@ -274,7 +274,13 @@ async def process_image(file: UploadFile = File(...)):
         elapsed = round(time.perf_counter() - t0, 2)
         print(f"[StudioApp] {elapsed}s | {original_size[0]}x{original_size[1]} | scale={scale:.2f}")
 
-        return Response(content=png_bytes, media_type="image/png")
+        headers = {
+            "X-Compute-Engine": "gpu",
+            "X-Quota-Exceeded": "false",
+            "Access-Control-Expose-Headers": "X-Compute-Engine, X-Quota-Exceeded"
+        }
+
+        return Response(content=png_bytes, media_type="image/png", headers=headers)
 
 
 if __name__ == "__main__":

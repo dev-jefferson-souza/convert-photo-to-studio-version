@@ -129,6 +129,9 @@ export class AppComponent {
     localStorage.setItem('target_resolution', res);
   }
 
+  // ─── Status de Fallback de Hardware (GPU vs CPU) ───────────
+  readonly isCpuFallbackActive = signal<boolean>(false);
+
   // ─── Textos dinâmicos de loading ──────────────────────────
   readonly loadingText = signal('Processando imagem...');
   readonly isTextFading = signal(false);
@@ -361,6 +364,13 @@ export class AppComponent {
         throw new Error(`Erro do servidor: ${response.statusText}`);
       }
 
+      // Detecta se o backend acionou fallback para CPU por esgotamento de cota de GPU
+      const computeEngine = response.headers.get('x-compute-engine');
+      const quotaExceeded = response.headers.get('x-quota-exceeded');
+      if (computeEngine === 'cpu' || quotaExceeded === 'true') {
+        this.isCpuFallbackActive.set(true);
+      }
+
       const contentType = response.headers.get('content-type') || '';
       let transparentBlob: Blob;
 
@@ -531,6 +541,7 @@ export class AppComponent {
     this.selectedImage.set(null);
     this.isProcessing.set(false);
     this.stopLoadingTextCycle();
+    this.isCpuFallbackActive.set(false);
   }
 
   addMore(fileInput: HTMLInputElement) {
