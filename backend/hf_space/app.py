@@ -197,11 +197,13 @@ demo.app.add_middleware(
 
 
 @demo.app.get("/health")
+@demo.app.get("/gradio_api/health")
 def health_check():
     return {"status": "ok", "engine": "BiRefNet-General"}
 
 
 @demo.app.post("/process")
+@demo.app.post("/gradio_api/process")
 async def process_image(file: UploadFile = File(...)):
     async with process_lock:
         t0 = time.perf_counter()
