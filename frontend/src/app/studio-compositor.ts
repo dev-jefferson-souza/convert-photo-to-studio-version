@@ -242,14 +242,20 @@ export async function composeAlignedOriginalImage(
   const { bitmap: fgBitmap, analysis } = await analyzeSubjectFraming(foregroundBlob);
   fgBitmap.close();
 
-  // Carrega a imagem original
+  // Carrega a imagem original com tratamento robusto (onload / onerror / complete)
   const origImg = new Image();
-  if (typeof originalBlobOrUrl === 'string') {
-    origImg.src = originalBlobOrUrl;
-  } else {
-    origImg.src = URL.createObjectURL(originalBlobOrUrl);
-  }
-  await new Promise(r => origImg.onload = r);
+  await new Promise<void>((resolve, reject) => {
+    origImg.onload = () => resolve();
+    origImg.onerror = (err) => reject(new Error(`Falha ao carregar imagem original: ${err}`));
+    if (typeof originalBlobOrUrl === 'string') {
+      origImg.src = originalBlobOrUrl;
+    } else {
+      origImg.src = URL.createObjectURL(originalBlobOrUrl);
+    }
+    if (origImg.complete && origImg.naturalWidth > 0) {
+      resolve();
+    }
+  });
 
   const canvas = document.createElement('canvas');
   canvas.width = FINAL_CANVAS_WIDTH;
@@ -281,7 +287,7 @@ export async function composeAlignedOriginalImage(
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(origImg, origDrawX, origDrawY, origDrawW, origDrawH);
 
-  if (typeof originalBlobOrUrl !== 'string') {
+  if (typeof originalBlobOrUrl !== 'string' && origImg.src.startsWith('blob:')) {
     URL.revokeObjectURL(origImg.src);
   }
 

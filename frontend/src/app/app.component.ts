@@ -425,7 +425,11 @@ export class AppComponent {
         transparentBlob = this.dataUrlToBlob(item.processedImage);
       }
 
-      const alignedUrl = await composeAlignedOriginalImage(item.file, transparentBlob, item.framingTransform);
+      const alignedUrl = await composeAlignedOriginalImage(
+        item.originalPreview,
+        transparentBlob,
+        item.framingTransform
+      );
       this.alignedOriginalPreview.set(alignedUrl);
     } catch (e) {
       console.warn('Fallback para original preview:', e);
@@ -1086,6 +1090,21 @@ export class AppComponent {
           framingTransform: framingTransform
         });
       }
+    }
+
+    // 5. Se o comparador estiver aberto em segundo plano, re-alinha a foto original com o novo enquadramento
+    if (this.showComparator()) {
+      this.isAligningComparator.set(true);
+      composeAlignedOriginalImage(item.originalPreview, finalTransparentBlob, framingTransform)
+        .then(alignedUrl => {
+          this.alignedOriginalPreview.set(alignedUrl);
+        })
+        .catch(err => {
+          console.warn('Erro ao atualizar comparador pós-edição:', err);
+        })
+        .finally(() => {
+          this.isAligningComparator.set(false);
+        });
     }
 
     this.closeEditor();

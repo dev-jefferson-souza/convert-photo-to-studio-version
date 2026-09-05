@@ -162,7 +162,7 @@ def _core_background_removal(input_image: Image.Image) -> tuple[str, Image.Image
 # Aplica o decorator @spaces.GPU se estiver no ambiente ZeroGPU do Hugging Face
 # Isso garante que tanto a API REST quanto o Gradio recebam alocação de hardware prioritário
 if has_spaces:
-    execute_background_removal = spaces.GPU(_core_background_removal)
+    execute_background_removal = spaces.GPU(_core_background_removal, duration=14)
 else:
     execute_background_removal = _core_background_removal
 
