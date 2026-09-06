@@ -1,12 +1,10 @@
 <div class="min-h-screen transition-colors duration-300 font-sans flex flex-col"
-     [class.dark]="isDarkMode()"
-     (window:keydown)="handleKeyDown($event)"
-     [ngClass]="isDarkMode() ? 'bg-zinc-950 text-zinc-200' : 'bg-gradient-to-br from-slate-50 to-gray-100 text-gray-800'">
-
+     [class.dark]="store.isDarkMode()"
+     [ngClass]="store.isDarkMode() ? 'bg-zinc-950 text-zinc-200' : 'bg-gradient-to-br from-slate-50 to-gray-100 text-gray-800'">
 
   <!-- ═══ Header ═══ -->
   <header class="backdrop-blur-md border-b px-3 sm:px-8 py-2.5 sm:py-4 flex justify-between items-center sticky top-0 z-50 transition-colors duration-300 w-full max-w-full overflow-hidden"
-          [ngClass]="isDarkMode() ? 'bg-zinc-950/80 border-zinc-800' : 'bg-white/80 border-gray-200/60'">
+          [ngClass]="store.isDarkMode() ? 'bg-zinc-950/80 border-zinc-800' : 'bg-white/80 border-gray-200/60'">
     <div class="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
       <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-brand-pink to-[#ff3b8f] flex items-center justify-center shadow-md shrink-0">
         <svg class="w-4 h-4 sm:w-5 sm:h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -14,827 +12,106 @@
         </svg>
       </div>
       <div class="min-w-0">
-        <h1 class="text-base sm:text-lg font-bold tracking-tight truncate" [ngClass]="isDarkMode() ? 'text-white' : 'text-gray-900'">StudioApp</h1>
-        <p class="text-[10px] sm:text-[11px] font-medium -mt-0.5 truncate hidden sm:block" [ngClass]="isDarkMode() ? 'text-zinc-400' : 'text-gray-400'">Remoção de fundo automática</p>
+        <h1 class="text-base sm:text-lg font-bold tracking-tight truncate" [ngClass]="store.isDarkMode() ? 'text-white' : 'text-gray-900'">Studiofy</h1>
+        <p class="text-[10px] sm:text-[11px] font-medium -mt-0.5 truncate hidden sm:block" [ngClass]="store.isDarkMode() ? 'text-zinc-400' : 'text-gray-400'">Recorte & Enquadramento Automático</p>
       </div>
     </div>
 
     <div class="flex items-center gap-1.5 sm:gap-3 shrink-0">
-      <!-- Seletor de Resolução -->
+      <!-- Seletor de Resolução com Transição Suave de Cor -->
       <div class="flex items-center p-0.5 rounded-lg border text-xs shrink-0"
-           [ngClass]="isDarkMode() ? 'bg-zinc-900 border-zinc-800' : 'bg-gray-100 border-gray-200'">
-        <button (click)="setTargetResolution('1440p')"
-                type="button"
-                title="Otimizado para web e redes sociais (2560px máx)"
-                class="px-2 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-medium transition-all whitespace-nowrap"
-                [ngClass]="targetResolution() === '1440p'
-                  ? (isDarkMode() ? 'bg-zinc-800 text-white shadow-sm' : 'bg-white text-gray-900 shadow-sm')
-                  : (isDarkMode() ? 'text-zinc-400 hover:text-zinc-200' : 'text-gray-500 hover:text-gray-900')">
+           [ngClass]="store.isDarkMode() ? 'bg-zinc-900 border-zinc-800' : 'bg-gray-100 border-gray-200'">
+        <app-button
+          [variant]="store.targetResolution() === '1440p' ? 'segment-active' : 'segment'"
+          size="sm"
+          title="Otimizado para web e redes sociais (2560px máx)"
+          (clicked)="store.setTargetResolution('1440p')">
           1440p
-        </button>
-        <button (click)="setTargetResolution('original')"
-                type="button"
-                title="Resolução máxima original da câmera"
-                class="px-2 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-medium transition-all whitespace-nowrap"
-                [ngClass]="targetResolution() === 'original'
-                  ? (isDarkMode() ? 'bg-zinc-800 text-white shadow-sm' : 'bg-white text-gray-900 shadow-sm')
-                  : (isDarkMode() ? 'text-zinc-400 hover:text-zinc-200' : 'text-gray-500 hover:text-gray-900')">
+        </app-button>
+        <app-button
+          [variant]="store.targetResolution() === 'original' ? 'segment-active' : 'segment'"
+          size="sm"
+          title="Resolução máxima original da câmera"
+          (clicked)="store.setTargetResolution('original')">
           Original
-        </button>
+        </app-button>
       </div>
 
-      <div class="h-4 w-px hidden md:block" [ngClass]="isDarkMode() ? 'bg-zinc-800' : 'bg-gray-200'"></div>
-
-      @if (hasImages()) {
-        <!-- Adicionar mais fotos -->
-        <button (click)="addMore(batchInput)"
-                class="flex items-center gap-1 text-xs sm:text-sm px-2 sm:px-3 py-1.5 rounded-lg transition-all shrink-0 whitespace-nowrap"
-                [ngClass]="isDarkMode() ? 'text-zinc-300 hover:text-white hover:bg-zinc-900' : 'text-gray-500 hover:text-gray-800 hover:bg-gray-100'">
-          <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-          </svg>
-          <span class="hidden sm:inline">Adicionar</span>
-        </button>
-        <input #batchInput type="file" class="hidden" accept="image/jpeg,image/png,image/webp" multiple (change)="onFileSelected($event)">
-
-        <!-- Reset -->
-        <button (click)="reset()"
-                class="flex items-center gap-1 text-xs sm:text-sm px-2 sm:px-3 py-1.5 rounded-lg transition-all shrink-0 whitespace-nowrap"
-                [ngClass]="isDarkMode() ? 'text-zinc-300 hover:text-white hover:bg-zinc-900' : 'text-gray-500 hover:text-gray-800 hover:bg-gray-100'">
-          <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-          <span class="hidden sm:inline">Limpar</span>
-        </button>
-      }
-
-      <!-- Dark mode toggle -->
-      <button (click)="toggleTheme()" class="p-1.5 sm:p-2 rounded-full transition-colors shrink-0"
-              [ngClass]="isDarkMode() ? 'bg-zinc-900 text-yellow-400 hover:bg-zinc-800' : 'bg-gray-100 text-zinc-600 hover:bg-gray-200'">
-        @if (isDarkMode()) {
-          <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-          </svg>
-        } @else {
-          <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-          </svg>
-        }
-      </button>
+      <!-- Toggle Tema Dark / Light -->
+      <app-button
+        variant="outline"
+        size="icon"
+        [icon]="store.isDarkMode() ? 'sun-fill' : 'moon-stars-fill'"
+        [title]="store.isDarkMode() ? 'Mudar para tema claro' : 'Mudar para tema escuro'"
+        (clicked)="store.toggleTheme()">
+      </app-button>
     </div>
   </header>
 
   <!-- ═══ Main Content ═══ -->
-  <main class="flex-1 p-3 sm:p-6 md:p-8 flex flex-col items-center w-full max-w-full overflow-hidden">
-
-    <!-- ═══ DROPZONE (Estado: sem imagens) ═══ -->
-    @if (!hasImages()) {
-      <div class="flex-1 flex items-center justify-center w-full">
-        <div class="w-full max-w-xl fade-in"
-             (dragenter)="onDragEnter($event)"
-             (dragover)="onDragOver($event)"
-             (dragleave)="onDragLeave($event)"
-             (drop)="onDrop($event)">
-
-          <div class="relative h-[320px] sm:h-[420px] border-2 border-dashed rounded-3xl flex flex-col items-center justify-center transition-all duration-300 cursor-pointer group overflow-hidden"
-               [ngClass]="isDragging()
-                 ? 'border-brand-pink scale-[1.02] ' + (isDarkMode() ? 'bg-brand-pink/10' : 'bg-brand-pink/5')
-                 : (isDarkMode() ? 'border-zinc-800 bg-zinc-900 hover:border-brand-pink hover:bg-zinc-900/80 hover:shadow-[0_0_30px_rgba(255,101,195,0.15)]' : 'border-gray-300 bg-white hover:border-brand-pink/50 hover:bg-brand-pink/5 hover:shadow-lg')"
-               (click)="fileInput.click()">
-
-            <input #fileInput type="file" class="hidden" accept="image/jpeg,image/png,image/webp" multiple (change)="onFileSelected($event)">
-
-            <!-- Ícone -->
-            <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-brand-pink/20 to-[#ff3b8f]/20 flex items-center justify-center mb-4 sm:mb-6 group-hover:scale-110 transition-transform duration-300">
-              <svg class="w-8 h-8 sm:w-10 sm:h-10 text-brand-pink" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
-              </svg>
-            </div>
-
-            <h3 class="text-lg sm:text-xl font-semibold mb-1 sm:mb-2 text-center" [ngClass]="isDarkMode() ? 'text-white' : 'text-gray-700'">Solte as fotos aqui</h3>
-            <p class="text-xs sm:text-sm mb-6 sm:mb-8 text-center" [ngClass]="isDarkMode() ? 'text-zinc-400' : 'text-gray-400'">ou clique para selecionar do computador</p>
-
-            <div class="px-6 sm:px-8 py-2.5 sm:py-3 bg-gradient-to-r from-brand-pink to-[#ff3b8f] text-white rounded-xl text-xs sm:text-sm font-medium shadow-lg pointer-events-none transition-shadow"
-                 [ngClass]="isDarkMode() ? 'shadow-brand-pink/30' : 'shadow-brand-pink/30'">
-              Selecionar Imagens
-            </div>
-
-            <p class="mt-4 sm:mt-6 text-[11px] sm:text-xs" [ngClass]="isDarkMode() ? 'text-zinc-500' : 'text-gray-300'">JPG, PNG ou WebP · Múltiplas fotos</p>
-          </div>
-        </div>
+  <main class="flex-1 flex flex-col items-center p-3 sm:p-6 md:p-8 w-full max-w-full overflow-x-hidden">
+    @if (!store.hasImages()) {
+      <!-- Pitch / Hero -->
+      <div class="text-center max-w-xl mb-6 sm:mb-8 px-2">
+        <h2 class="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight mb-2 sm:mb-3"
+            [ngClass]="store.isDarkMode() ? 'text-white' : 'text-gray-900'">
+          Recorte o fundo e enquadre suas fotos com
+          <span class="bg-gradient-to-r from-brand-pink to-[#ff3b8f] bg-clip-text text-transparent">
+            precisão milimétrica
+          </span>
+        </h2>
+        <p class="text-xs sm:text-sm md:text-base" [ngClass]="store.isDarkMode() ? 'text-zinc-400' : 'text-gray-500'">
+          IA para remoção de fundo com ferramentas manuais de retoque e guias de alinhamento em lote — direto no seu navegador.
+        </p>
       </div>
+
+      <!-- Upload Dropzone -->
+      <app-upload-dropzone></app-upload-dropzone>
+    } @else {
+      <!-- Top Action Bar com Adicionar Mais e Limpar -->
+      <div class="w-full max-w-7xl flex items-center justify-between mb-4 sm:mb-6">
+        <div class="flex items-center gap-2">
+          <app-button variant="secondary" size="sm" icon="plus-lg" (clicked)="hiddenFileInput.click()">
+            Adicionar mais
+          </app-button>
+          <input #hiddenFileInput type="file" multiple accept="image/*" class="hidden" (change)="onAddMoreFiles($event)">
+        </div>
+
+        <button (click)="store.reset()"
+                type="button"
+                class="text-xs font-medium transition-colors"
+                [ngClass]="store.isDarkMode() ? 'text-zinc-500 hover:text-zinc-300' : 'text-gray-400 hover:text-gray-600'">
+          Limpar tudo
+        </button>
+      </div>
+
+      <!-- Galeria e Progresso -->
+      <app-gallery
+        (compareImage)="store.setSelectedImage($event)"
+        (editImage)="store.setEditingItem($event)">
+      </app-gallery>
     }
-
-    <!-- ═══ WORKSPACE (Tem imagens) ═══ -->
-    @if (hasImages()) {
-
-      <!-- Aviso de Fallback de Hardware (Cota ZeroGPU atingida) -->
-      @if (isCpuFallbackActive()) {
-        <div class="w-full max-w-6xl mb-4 p-3 rounded-xl border text-xs flex items-center justify-between transition-all fade-in"
-             [ngClass]="isDarkMode()
-               ? 'bg-amber-500/10 border-amber-500/20 text-amber-200/90'
-               : 'bg-amber-50 border-amber-200/80 text-amber-900'">
-          <div class="flex items-center gap-2.5">
-            <svg class="w-4 h-4 shrink-0 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-            <span>Limite de aceleração por GPU atingido. O processamento continuará em modo econômico (CPU) e levará mais tempo por foto.</span>
-          </div>
-          <button (click)="isCpuFallbackActive.set(false)"
-                  type="button"
-                  class="opacity-60 hover:opacity-100 transition-opacity p-1 ml-2"
-                  title="Fechar aviso">
-            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-      }
-
-      <!-- Barra de progresso -->
-      <div class="w-full max-w-6xl mb-6 fade-in">
-        <div class="flex items-center justify-between mb-2">
-          <div class="flex items-center gap-3">
-            <span class="text-sm font-medium" [ngClass]="isDarkMode() ? 'text-zinc-300' : 'text-gray-600'">
-              {{ doneCount() }} de {{ totalCount() }} prontas
-            </span>
-            @if (isProcessing()) {
-              <span class="text-sm font-medium text-brand-pink transition-opacity duration-300"
-                    [class.opacity-0]="isTextFading()" [class.opacity-100]="!isTextFading()">
-                · {{ loadingText() }}
-              </span>
-            }
-          </div>
-          <div class="flex items-center gap-3">
-            @if (allDone() && doneCount() > 0) {
-              <span class="text-xs font-medium px-2.5 py-1 rounded-full"
-                    [ngClass]="isDarkMode() ? 'text-emerald-300 bg-emerald-400/20' : 'text-emerald-700 bg-emerald-100'">
-                ✓ Total: {{ formattedTotalTime() }}
-              </span>
-              <button (click)="downloadAll()"
-                      class="text-xs font-medium px-3 py-1.5 rounded-lg bg-gradient-to-r from-brand-pink to-[#ff3b8f] text-white hover:shadow-lg transition-all">
-                ↓ Baixar todas
-              </button>
-            }
-          </div>
-        </div>
-        <!-- Progress bar -->
-        <div class="w-full h-1.5 rounded-full overflow-hidden" [ngClass]="isDarkMode() ? 'bg-zinc-800' : 'bg-gray-200'">
-          <div class="h-full rounded-full bg-gradient-to-r from-brand-pink to-[#ff3b8f] transition-all duration-500"
-               [style.width.%]="totalCount() > 0 ? (doneCount() / totalCount()) * 100 : 0"></div>
-        </div>
-      </div>
-
-      <!-- ═══ Layout lado a lado: Originais | Resultados ═══ -->
-      <div class="w-full max-w-7xl grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
-
-        <!-- COLUNA ESQUERDA: Originais -->
-        <div>
-          <h3 class="text-xs font-bold uppercase tracking-widest mb-4" [ngClass]="isDarkMode() ? 'text-zinc-500' : 'text-gray-400'">
-            Originais
-          </h3>
-          <div class="grid grid-cols-2 xl:grid-cols-3 gap-3">
-            @for (item of images(); track trackById($index, item)) {
-              <div class="rounded-xl shadow-sm border overflow-hidden aspect-[4/5] flex items-center justify-center cursor-pointer transition-all hover:shadow-md group relative"
-                   [ngClass]="isDarkMode() ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-gray-200/80'"
-                   (click)="openComparator(item)">
-                <img [src]="item.originalPreview" class="w-full h-full object-cover" [alt]="item.fileName">
-                <!-- Overlay ao hover -->
-                @if (item.state === 'done') {
-                  <div class="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
-                    <div class="px-3 py-1.5 bg-black/60 rounded-lg text-white text-xs font-medium backdrop-blur-sm">
-                      Comparar
-                    </div>
-                  </div>
-                }
-                <!-- Badge de tempo -->
-                @if (item.state === 'done') {
-                  <div class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded text-[10px] font-medium backdrop-blur-sm"
-                       [ngClass]="isDarkMode() ? 'bg-black/70 text-emerald-400' : 'bg-white/90 text-emerald-700 shadow-sm'">
-                    {{ item.processingTime }}s
-                  </div>
-                }
-                <!-- Badge de estado -->
-                @if (item.state === 'processing') {
-                  <div class="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-brand-pink animate-pulse"></div>
-                }
-                @if (item.state === 'queued') {
-                  <div class="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full" [ngClass]="isDarkMode() ? 'bg-zinc-600' : 'bg-gray-300'"></div>
-                }
-              </div>
-            }
-          </div>
-        </div>
-
-        <!-- COLUNA DIREITA: Resultados -->
-        <div>
-          <h3 class="text-xs font-bold uppercase tracking-widest mb-4" [ngClass]="isDarkMode() ? 'text-zinc-500' : 'text-gray-400'">
-            Resultado Studio
-          </h3>
-          <div class="grid grid-cols-2 xl:grid-cols-3 gap-3">
-            @for (item of images(); track trackById($index, item)) {
-              <div class="rounded-xl shadow-sm border overflow-hidden aspect-[4/5] flex items-center justify-center relative transition-colors"
-                   [ngClass]="isDarkMode() ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-gray-200/80'">
-
-                <!-- done -->
-                @if (item.state === 'done' && item.processedImage) {
-                  <div class="w-full h-full bg-white flex items-center justify-center relative group cursor-pointer"
-                       (click)="openComparator(item)">
-                    <img [src]="item.processedImage" class="w-full h-full object-cover fade-in" [alt]="'Resultado ' + item.fileName">
-                    <div class="absolute bottom-2 right-2 flex flex-col gap-2">
-                      <button (click)="openEditor(item); $event.stopPropagation()"
-                              title="Ajustar / Borracha"
-                              class="p-2 rounded-lg bg-zinc-800 text-white shadow-lg opacity-0 group-hover:opacity-100 transition-opacity hover:scale-105 active:scale-95 border border-zinc-700">
-                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                          <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                        </svg>
-                      </button>
-                      <button (click)="downloadImage(item); $event.stopPropagation()"
-                              title="Baixar imagem"
-                              class="p-2 rounded-lg bg-gradient-to-r from-brand-pink to-[#ff3b8f] text-white shadow-lg opacity-0 group-hover:opacity-100 transition-opacity hover:scale-105 active:scale-95">
-                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                          <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-                        </svg>
-                      </button>
-                    </div>
-                  </div>
-                }
-
-                <!-- processing -->
-                @if (item.state === 'processing') {
-                  <div class="absolute inset-0 flex flex-col items-center justify-center"
-                       [ngClass]="isDarkMode() ? 'bg-zinc-900' : 'bg-white'">
-                    <div class="absolute inset-0 overflow-hidden rounded-xl">
-                      <div class="absolute inset-0 -translate-x-full animate-shimmer bg-gradient-to-r from-transparent to-transparent"
-                           [ngClass]="isDarkMode() ? 'via-zinc-800/60' : 'via-brand-pink/10'"></div>
-                    </div>
-                    <div class="relative mb-3">
-                      <div class="w-12 h-12 rounded-full flex items-center justify-center"
-                           [ngClass]="isDarkMode() ? 'bg-brand-pink/10' : 'bg-brand-pink/5'">
-                        <svg class="w-5 h-5 text-brand-pink animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-                          <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
-                        </svg>
-                      </div>
-                      <div class="absolute inset-0 w-12 h-12 rounded-full border-2 border-t-brand-pink animate-spin"
-                           [ngClass]="isDarkMode() ? 'border-brand-pink/20' : 'border-brand-pink/20'"></div>
-                    </div>
-                    <span class="text-[10px] font-medium text-brand-pink">
-                      @if (isDownloadingModel()) {
-                        Baixando modelo... {{ modelDownloadProgress() }}%
-                      } @else {
-                        Processando...
-                      }
-                    </span>
-                  </div>
-                }
-
-                <!-- queued (skeleton) -->
-                @if (item.state === 'queued') {
-                  <div class="absolute inset-0 flex flex-col items-center justify-center gap-2"
-                       [ngClass]="isDarkMode() ? 'bg-zinc-900' : 'bg-white'">
-                    <div class="w-1/2 aspect-[3/4] rounded-lg animate-pulse"
-                         [ngClass]="isDarkMode() ? 'bg-zinc-800' : 'bg-gray-100'"></div>
-                    <div class="w-1/3 h-2 rounded-full animate-pulse"
-                         [ngClass]="isDarkMode() ? 'bg-zinc-800/60' : 'bg-gray-100'"></div>
-                    <span class="text-[10px]" [ngClass]="isDarkMode() ? 'text-zinc-600' : 'text-gray-300'">Na fila...</span>
-                  </div>
-                }
-
-                <!-- error -->
-                @if (item.state === 'error') {
-                  <div class="absolute inset-0 flex flex-col items-center justify-center gap-1"
-                       [ngClass]="isDarkMode() ? 'bg-zinc-900' : 'bg-white'">
-                    <svg class="w-8 h-8 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
-                    </svg>
-                    <span class="text-[10px] text-red-400">Erro</span>
-                  </div>
-                }
-              </div>
-            }
-          </div>
-        </div>
-
-      </div>
-    }
-
   </main>
 
   <!-- ═══ Footer ═══ -->
-  <footer class="text-center py-4 text-xs transition-colors" [ngClass]="isDarkMode() ? 'text-zinc-600' : 'text-gray-300'">
-    StudioApp · 100% no browser · Sem custos
+  <footer class="text-center py-4 text-xs transition-colors" [ngClass]="store.isDarkMode() ? 'text-zinc-600' : 'text-gray-300'">
+    Studiofy · 100% no browser · Sem custos
   </footer>
 
-  <!-- ═══ Modal Comparador Slider Alinhado 1:1 ═══ -->
-  @if (showComparator() && selectedImage()) {
-    <div class="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4 md:p-6 modal-backdrop"
-         [class.closing]="isClosingComparator()"
-         (click)="closeComparator()">
-      <!-- Backdrop -->
-      <div class="absolute inset-0 bg-black/80 backdrop-blur-md"></div>
-
-      <!-- Modal -->
-      <div class="relative z-10 w-full max-w-4xl max-h-[96vh] rounded-2xl overflow-hidden shadow-2xl modal-content flex flex-col border"
-           [class.closing]="isClosingComparator()"
-           [ngClass]="isDarkMode() ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-gray-200'"
-           (click)="$event.stopPropagation()">
-
-        <!-- Header do modal -->
-        <div class="flex items-center justify-between px-4 sm:px-6 py-3 sm:py-3.5 border-b min-w-0"
-             [ngClass]="isDarkMode() ? 'border-zinc-800 bg-zinc-950/80' : 'border-gray-200 bg-gray-50/80'">
-          <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 mr-3">
-            <div class="w-2.5 h-2.5 rounded-full bg-brand-pink animate-pulse shrink-0"></div>
-            <div class="min-w-0 flex-1">
-              <h2 class="text-sm sm:text-base font-semibold truncate"
-                  [title]="selectedImage()!.fileName"
-                  [ngClass]="isDarkMode() ? 'text-white' : 'text-gray-800'">
-                Comparador Antes & Depois (Alinhamento 1:1)
-              </h2>
-              <p class="text-[11px] sm:text-xs mt-0.5 truncate"
-                 [title]="selectedImage()!.fileName + ' · Arraste o divisor para inspecionar os detalhes do recorte'"
-                 [ngClass]="isDarkMode() ? 'text-zinc-400' : 'text-gray-400'">
-                {{ selectedImage()!.fileName }} · Arraste o divisor para inspecionar os detalhes do recorte
-              </p>
-            </div>
-          </div>
-          <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-            <button (click)="openEditor(selectedImage()!)"
-                    class="px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 hover:text-white border border-zinc-700 transition-all flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-              <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-              </svg>
-              <span class="hidden sm:inline">Ajustar no Editor</span>
-              <span class="sm:hidden">Ajustar</span>
-            </button>
-            <button (click)="downloadImage(selectedImage()!)"
-                    class="px-3 sm:px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-brand-pink to-[#ff3b8f] text-white hover:shadow-lg transition-all shadow-brand-pink/20 shadow-md flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-              <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-              </svg>
-              <span class="hidden sm:inline">Baixar Foto</span>
-              <span class="sm:hidden">Baixar</span>
-            </button>
-            <button (click)="closeComparator()"
-                    class="p-1.5 sm:p-2 rounded-xl transition-colors shrink-0"
-                    [ngClass]="isDarkMode() ? 'hover:bg-zinc-800 text-zinc-400' : 'hover:bg-gray-100 text-gray-500'">
-              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        <!-- Container do Slider Comparador 1:1 -->
-        <div class="comparator-container relative aspect-[4/5] w-full max-w-[calc(100%-1.5rem)] sm:max-w-[min(100%,calc(66vh*0.8))] max-h-[58vh] sm:max-h-[66vh] mx-auto my-2 sm:my-3 overflow-hidden cursor-col-resize select-none rounded-xl shadow-2xl border flex items-center justify-center transition-colors"
-             [ngClass]="isDarkMode() ? 'bg-zinc-950 border-zinc-800' : 'bg-gray-50 border-gray-200 shadow-md'"
-             (mousedown)="onSliderMouseDown($event)"
-             (touchstart)="onSliderTouchStart($event)">
-
-          <!-- Loading Padronizado do Comparador -->
-          @if (isAligningComparator() || !alignedOriginalPreview()) {
-            <div class="w-full h-full flex flex-col items-center justify-center p-6 fade-in"
-                 [ngClass]="isDarkMode() ? 'bg-zinc-950' : 'bg-gray-50'">
-              <div class="relative mb-3">
-                <div class="w-12 h-12 rounded-full border-2 border-brand-pink/20 border-t-brand-pink animate-spin"></div>
-                <div class="absolute inset-0 flex items-center justify-center">
-                  <div class="w-2.5 h-2.5 rounded-full bg-brand-pink animate-pulse"></div>
-                </div>
-              </div>
-              <div class="text-center">
-                <span class="text-xs font-semibold" [ngClass]="isDarkMode() ? 'text-white' : 'text-gray-800'">
-                  Preparando alinhamento pixel a pixel...
-                </span>
-                <p class="text-[11px] mt-1" [ngClass]="isDarkMode() ? 'text-zinc-400' : 'text-gray-500'">
-                  Garantindo proporção e perspectiva 1:1
-                </p>
-              </div>
-            </div>
-          } @else {
-            <!-- Imagem Resultado Studio (Fundo) -->
-            <img [src]="selectedImage()!.processedImage!"
-                 class="w-full h-full object-contain pointer-events-none fade-in"
-                 alt="Resultado Studio" draggable="false">
-
-            <!-- Imagem Original Alinhada 1:1 (Frente cortada por clip-path) -->
-            <div class="absolute inset-0 flex items-center justify-center pointer-events-none fade-in"
-                 [style.clip-path]="'inset(0 ' + (100 - sliderPosition()) + '% 0 0)'">
-              <img [src]="alignedOriginalPreview()!"
-                   class="w-full h-full object-contain pointer-events-none"
-                   alt="Original Alinhado" draggable="false">
-            </div>
-
-            <!-- Linha Divisória do Slider -->
-            <div class="absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_10px_rgba(0,0,0,0.6)] z-20 pointer-events-none"
-                 [style.left.%]="sliderPosition()">
-              <!-- Handle Redondo com Ícone -->
-              <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-10 h-10 rounded-full bg-white shadow-2xl flex items-center justify-center border border-zinc-300 pointer-events-none text-zinc-700">
-                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
-                </svg>
-              </div>
-            </div>
-
-            <!-- Labels Indicadoras -->
-            <div class="absolute top-3 left-3 px-3 py-1 rounded-lg text-xs font-bold backdrop-blur-md z-20 pointer-events-none border"
-                 [ngClass]="isDarkMode() ? 'bg-black/60 text-white border-white/10' : 'bg-white/85 text-gray-800 border-gray-300 shadow-sm'">
-              Original (com fundo)
-            </div>
-            <div class="absolute top-3 right-3 px-3 py-1 rounded-lg text-xs font-bold bg-brand-pink/90 text-white backdrop-blur-md z-20 pointer-events-none shadow-md">
-              Studio Pro (recortado)
-            </div>
-          }
-
-        </div>
-      </div>
-    </div>
+  <!-- ═══ Modal Comparador ═══ -->
+  @if (store.selectedImage()) {
+    <app-comparator-modal
+      [item]="store.selectedImage()!"
+      (close)="store.setSelectedImage(null)"
+      (openEditor)="openEditorFromComparator($event)">
+    </app-comparator-modal>
   }
 
-
-  <!-- Editor Modal (Enquadramento + Retoque) -->
-  @if (editingItem()) {
-    <div class="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 backdrop-blur-md p-1.5 sm:p-4 modal-backdrop"
-         [class.closing]="isClosingEditor()">
-      <div class="rounded-2xl shadow-2xl flex flex-col overflow-hidden w-full max-w-5xl h-[95vh] max-h-[95vh] modal-content border"
-           [class.closing]="isClosingEditor()"
-           [ngClass]="isDarkMode() ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-gray-200'">
-
-        
-        <!-- Header com Abas e Ações -->
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-2.5 sm:p-4 border-b min-w-0"
-             [ngClass]="isDarkMode() ? 'border-zinc-800 bg-zinc-950' : 'border-gray-200 bg-gray-50'">
-          
-          <!-- Linha Superior no Mobile (Título + Ações Cancelar / Salvar) -->
-          <div class="flex items-center justify-between gap-2 min-w-0 w-full sm:w-auto">
-            <div class="min-w-0">
-              <h3 class="font-bold text-sm sm:text-base md:text-lg truncate" [ngClass]="isDarkMode() ? 'text-white' : 'text-gray-800'">Editor Studio Pro</h3>
-              <p class="text-xs truncate hidden md:block" [ngClass]="isDarkMode() ? 'text-zinc-400' : 'text-gray-500'">Ajuste o enquadramento, escala e detalhes finos da foto.</p>
-            </div>
-
-            <!-- Ações no Mobile -->
-            <div class="flex items-center gap-1.5 shrink-0 sm:hidden">
-              <button (click)="closeEditor()"
-                      class="px-2.5 py-1.5 text-xs font-medium transition-colors shrink-0 whitespace-nowrap"
-                      [ngClass]="isDarkMode() ? 'text-zinc-400 hover:text-white' : 'text-gray-500 hover:text-gray-800'">
-                Cancelar
-              </button>
-              <button (click)="saveEdit()"
-                      class="px-3 py-1.5 text-xs font-bold bg-gradient-to-r from-brand-pink to-[#ff3b8f] text-white rounded-xl shadow-md transition-all hover:scale-105 active:scale-95 shrink-0 whitespace-nowrap">
-                Salvar Ajustes
-              </button>
-            </div>
-          </div>
-
-          <!-- Abas do Editor (100% largura no Mobile / Centralizadas no Desktop) -->
-          <div class="flex rounded-xl p-1 border w-full sm:w-auto shrink-0 justify-center"
-               [ngClass]="isDarkMode() ? 'bg-zinc-900 border-zinc-800' : 'bg-gray-100 border-gray-200'">
-            <button (click)="switchTab('framing')"
-                    [class.bg-gradient-to-r]="editorTab() === 'framing'"
-                    [class.from-brand-pink]="editorTab() === 'framing'"
-                    [class.to-[#ff3b8f]]="editorTab() === 'framing'"
-                    [class.text-white]="editorTab() === 'framing'"
-                    [class.shadow-md]="editorTab() === 'framing'"
-                    [class.text-zinc-400]="editorTab() !== 'framing' && isDarkMode()"
-                    [class.text-gray-500]="editorTab() !== 'framing' && !isDarkMode()"
-                    class="flex-1 sm:flex-initial px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap">
-              <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
-              </svg>
-              <span>Enquadramento</span>
-            </button>
-            <button (click)="switchTab('brush')"
-                    [class.bg-gradient-to-r]="editorTab() === 'brush'"
-                    [class.from-brand-pink]="editorTab() === 'brush'"
-                    [class.to-[#ff3b8f]]="editorTab() === 'brush'"
-                    [class.text-white]="editorTab() === 'brush'"
-                    [class.shadow-md]="editorTab() === 'brush'"
-                    [class.text-zinc-400]="editorTab() !== 'brush' && isDarkMode()"
-                    [class.text-gray-500]="editorTab() !== 'brush' && !isDarkMode()"
-                    class="flex-1 sm:flex-initial px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap">
-              <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-              </svg>
-              <span>Retoque</span>
-            </button>
-          </div>
-
-          <!-- Ações no Desktop (Escondidas no mobile) -->
-          <div class="hidden sm:flex items-center gap-3 shrink-0">
-            <button (click)="closeEditor()"
-                    class="px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-colors shrink-0 whitespace-nowrap"
-                    [ngClass]="isDarkMode() ? 'text-zinc-400 hover:text-white' : 'text-gray-500 hover:text-gray-800'">
-              Cancelar
-            </button>
-            <button (click)="saveEdit()"
-                    class="px-4 sm:px-5 py-2 text-xs sm:text-sm font-bold bg-gradient-to-r from-brand-pink to-[#ff3b8f] text-white rounded-xl hover:shadow-lg transition-all hover:scale-105 active:scale-95 shadow-brand-pink/20 shadow-lg shrink-0 whitespace-nowrap">
-              Salvar Ajustes
-            </button>
-          </div>
-        </div>
-        
-        <!-- ═══ ABA 1: ENQUADRAMENTO & POSIÇÃO ═══ -->
-        <div class="flex-1 flex flex-col min-h-0" [class.hidden]="editorTab() !== 'framing'">
-          <!-- Toolbar de Enquadramento -->
-          <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-3 sm:px-6 py-2 border-b text-xs min-w-0"
-               [ngClass]="isDarkMode() ? 'border-zinc-800 bg-zinc-950/80' : 'border-gray-200 bg-gray-50/90'">
-            
-            <!-- Controle de Escala / Zoom + Trava -->
-            <div class="flex items-center justify-between sm:justify-start gap-2 sm:gap-3 w-full sm:w-auto shrink-0">
-              <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                <span class="font-medium whitespace-nowrap text-[11px] sm:text-xs" [ngClass]="isDarkMode() ? 'text-zinc-400' : 'text-gray-600'">Escala:</span>
-                <button (click)="adjustFramingScale(-0.05)"
-                        class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg font-bold flex items-center justify-center transition-colors shrink-0"
-                        [ngClass]="isDarkMode() ? 'bg-zinc-800 hover:bg-zinc-700 text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-700'">−</button>
-                <input type="range" min="0.5" max="1.8" step="0.01" 
-                       [value]="framingScale()" 
-                       (input)="setFramingScale(+$any($event.target).value)" 
-                       class="w-20 sm:w-32 accent-brand-pink h-1.5 rounded-lg appearance-none cursor-pointer shrink-0"
-                       [ngClass]="isDarkMode() ? 'bg-zinc-800' : 'bg-gray-200'">
-                <button (click)="adjustFramingScale(0.05)"
-                        class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg font-bold flex items-center justify-center transition-colors shrink-0"
-                        [ngClass]="isDarkMode() ? 'bg-zinc-800 hover:bg-zinc-700 text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-700'">+</button>
-                <span class="font-mono font-medium px-1.5 py-0.5 rounded text-[10px] sm:text-[11px] min-w-[38px] text-center shrink-0"
-                      [ngClass]="isDarkMode() ? 'bg-zinc-800 text-white' : 'bg-gray-200 text-gray-800'">
-                  {{ (framingScale() * 100).toFixed(0) }}%
-                </span>
-              </div>
-
-              <!-- Trava Magnética -->
-              <div class="flex items-center gap-1.5 shrink-0 ml-auto sm:ml-2">
-                <label class="flex items-center gap-1.5 cursor-pointer select-none whitespace-nowrap"
-                       [ngClass]="isDarkMode() ? 'text-zinc-300 hover:text-white' : 'text-gray-700 hover:text-black'">
-                  <div class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" [checked]="snapEnabled()" (change)="snapEnabled.set(!snapEnabled())" class="sr-only">
-                    <div class="w-7 h-3.5 rounded-full transition-colors"
-                         [ngClass]="snapEnabled() ? 'bg-gradient-to-r from-brand-pink to-[#ff3b8f]' : (isDarkMode() ? 'bg-zinc-700' : 'bg-gray-300')"></div>
-                    <div class="absolute left-0.5 top-0.5 w-2.5 h-2.5 bg-white rounded-full shadow-md transition-transform"
-                         [class.translate-x-3.5]="snapEnabled()"></div>
-                  </div>
-                  <span class="text-[11px] sm:text-xs">Trava</span>
-                </label>
-              </div>
-            </div>
-
-            <!-- Alinhamentos Rápidos -->
-            <div class="flex items-center justify-between sm:justify-start gap-1 sm:gap-1.5 w-full sm:w-auto shrink-0 pt-1 sm:pt-0 border-t sm:border-t-0"
-                 [ngClass]="isDarkMode() ? 'border-zinc-800/80' : 'border-gray-200/80'">
-              <button (click)="alignHorizontalCenter()" title="Centralizar Horizontalmente"
-                      class="flex-1 sm:flex-initial px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg font-medium transition-all flex items-center justify-center gap-1 border shrink-0 whitespace-nowrap text-[11px] sm:text-xs"
-                      [ngClass]="isDarkMode() ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white border-zinc-700/60' : 'bg-white hover:bg-gray-100 text-gray-700 border-gray-300 shadow-xs'">
-                <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h8m-8 5h8m-8 5h8M12 3v18" />
-                </svg>
-                Centro
-              </button>
-              <button (click)="alignBottom()" title="Alinhar na Base (Inferior)"
-                      class="flex-1 sm:flex-initial px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg font-medium transition-all flex items-center justify-center gap-1 border shrink-0 whitespace-nowrap text-[11px] sm:text-xs"
-                      [ngClass]="isDarkMode() ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white border-zinc-700/60' : 'bg-white hover:bg-gray-100 text-gray-700 border-gray-300 shadow-xs'">
-                <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 21H5m7-17v13m0 0l-4-4m4 4l4-4" />
-                </svg>
-                Base
-              </button>
-              <button (click)="alignTop()" title="Alinhar no Topo"
-                      class="flex-1 sm:flex-initial px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg font-medium transition-all flex items-center justify-center gap-1 border shrink-0 whitespace-nowrap text-[11px] sm:text-xs"
-                      [ngClass]="isDarkMode() ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white border-zinc-700/60' : 'bg-white hover:bg-gray-100 text-gray-700 border-gray-300 shadow-xs'">
-                <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 3h14M12 21V8m0 0l-4 4m4-4l4 4" />
-                </svg>
-                Topo
-              </button>
-              <button (click)="resetFraming()" title="Resetar Auto-Enquadramento"
-                      class="flex-1 sm:flex-initial px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg font-medium transition-all flex items-center justify-center gap-1 shrink-0 whitespace-nowrap text-[11px] sm:text-xs"
-                      [ngClass]="isDarkMode() ? 'bg-zinc-800/60 hover:bg-zinc-800 text-zinc-400 hover:text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-600'">
-                <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                </svg>
-                Resetar
-              </button>
-            </div>
-
-          </div>
-
-          <!-- Canvas Interativo de Enquadramento com Réguas -->
-          <div class="relative flex-1 overflow-hidden flex items-center justify-center p-2 sm:p-6 select-none"
-               [ngClass]="isDarkMode() ? 'bg-zinc-950' : 'bg-gray-100'"
-               (wheel)="onFramingWheel($event)">
-
-            <!-- Loading Padronizado do Editor -->
-            @if (isEditorLoading()) {
-              <div class="absolute inset-0 z-40 flex flex-col items-center justify-center p-6 fade-in"
-                   [ngClass]="isDarkMode() ? 'bg-zinc-950' : 'bg-gray-100'">
-                <div class="relative mb-3">
-                  <div class="w-12 h-12 rounded-full border-2 border-brand-pink/20 border-t-brand-pink animate-spin"></div>
-                  <div class="absolute inset-0 flex items-center justify-center">
-                    <div class="w-2.5 h-2.5 rounded-full bg-brand-pink animate-pulse"></div>
-                  </div>
-                </div>
-                <div class="text-center">
-                  <span class="text-xs font-semibold" [ngClass]="isDarkMode() ? 'text-white' : 'text-gray-800'">
-                    Carregando estúdio e enquadramento...
-                  </span>
-                  <p class="text-[11px] mt-1" [ngClass]="isDarkMode() ? 'text-zinc-400' : 'text-gray-500'">
-                    Preparando geometria e proporção 4:5
-                  </p>
-                </div>
-              </div>
-            }
-
-            <!-- Badge de Snap Ativo -->
-            @if (isSnapActiveX() || isSnapActiveY()) {
-              <div class="absolute top-4 z-30 px-3.5 py-1 bg-brand-pink/90 text-white text-xs font-bold rounded-full shadow-lg backdrop-blur-sm animate-pulse flex items-center gap-1.5">
-                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                </svg>
-                {{ isSnapActiveX() ? snapLabelX() : snapLabelY() }}
-              </div>
-            }
-
-            <!-- Container do Canvas com Réguas estilo Studio -->
-            <div class="relative shadow-2xl border rounded-lg overflow-hidden max-h-full aspect-[4/5] bg-white flex items-center justify-center cursor-grab active:cursor-grabbing group"
-                 [ngClass]="isDarkMode() ? 'border-zinc-800' : 'border-gray-300'">
-              
-              <!-- Réguas Graduadas (Top e Left) -->
-              <div class="absolute top-0 left-0 right-0 h-4 bg-zinc-900/10 border-b border-black/5 pointer-events-none flex justify-between px-2 text-[8px] text-zinc-400 font-mono z-10">
-                <span>0</span><span>270</span><span>540</span><span>810</span><span>1080</span>
-              </div>
-              <div class="absolute top-0 bottom-0 left-0 w-4 bg-zinc-900/10 border-r border-black/5 pointer-events-none flex flex-col justify-between py-2 text-[8px] text-zinc-400 font-mono items-center z-10">
-                <span>0</span><span>337</span><span>675</span><span>1012</span><span>1350</span>
-              </div>
-
-              <!-- Canvas Real 1080x1350 -->
-              <canvas id="framingCanvas"
-                      (mousedown)="onFramingMouseDown($event)"
-                      (mousemove)="onFramingMouseMove($event)"
-                      (mouseup)="onFramingMouseUp()"
-                      (mouseleave)="onFramingMouseUp()"
-                      (touchstart)="onFramingMouseDown($event)"
-                      (touchmove)="onFramingMouseMove($event)"
-                      (touchend)="onFramingMouseUp()"
-                      class="max-w-full max-h-full w-full h-full object-contain touch-none"></canvas>
-
-              <!-- Dica de Arraste flutuante -->
-              <div class="absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/60 text-white text-[11px] font-medium backdrop-blur-sm pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity z-20">
-                Clique e arraste para posicionar · Use o scroll para escala
-              </div>
-
-            </div>
-
-          </div>
-        </div>
-
-        <!-- ═══ ABA 2: RETOQUE / BORRACHA ═══ -->
-        <div class="flex-1 flex flex-col min-h-0" [class.hidden]="editorTab() !== 'brush'">
-          <!-- Toolbar do Pincel com Ferramentas e Histórico Undo/Redo -->
-          <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 p-2.5 sm:p-3 border-b text-xs min-w-0"
-               [ngClass]="isDarkMode() ? 'border-zinc-800 bg-zinc-950' : 'border-gray-200 bg-gray-50'">
-            
-            <!-- Linha 1 no Mobile: Modo Borracha/Restaurador + Tamanho Pincel -->
-            <div class="flex items-center justify-between sm:justify-start gap-2 sm:gap-3 w-full sm:w-auto shrink-0">
-              <!-- Modos de Pincel -->
-              <div class="flex rounded-lg p-0.5 border shrink-0"
-                   [ngClass]="isDarkMode() ? 'bg-zinc-800 border-zinc-700/60' : 'bg-gray-200 border-gray-300'">
-                <button (click)="brushMode.set('erase')" 
-                        [class.bg-zinc-700]="brushMode() === 'erase' && isDarkMode()"
-                        [class.bg-white]="brushMode() === 'erase' && !isDarkMode()"
-                        [class.text-white]="brushMode() === 'erase' && isDarkMode()"
-                        [class.text-gray-900]="brushMode() === 'erase' && !isDarkMode()"
-                        [class.shadow-sm]="brushMode() === 'erase'"
-                        [class.text-zinc-400]="brushMode() !== 'erase' && isDarkMode()"
-                        [class.text-gray-600]="brushMode() !== 'erase' && !isDarkMode()"
-                        class="px-2.5 sm:px-3 py-1 rounded-md text-[11px] sm:text-xs font-semibold transition-colors flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-                  <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                  </svg>
-                  Borracha
-                </button>
-                <button (click)="brushMode.set('restore')" 
-                        [class.bg-zinc-700]="brushMode() === 'restore' && isDarkMode()"
-                        [class.bg-white]="brushMode() === 'restore' && !isDarkMode()"
-                        [class.text-white]="brushMode() === 'restore' && isDarkMode()"
-                        [class.text-gray-900]="brushMode() === 'restore' && !isDarkMode()"
-                        [class.shadow-sm]="brushMode() === 'restore'"
-                        [class.text-zinc-400]="brushMode() !== 'restore' && isDarkMode()"
-                        [class.text-gray-600]="brushMode() !== 'restore' && !isDarkMode()"
-                        class="px-2.5 sm:px-3 py-1 rounded-md text-[11px] sm:text-xs font-semibold transition-colors flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-                  <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-                  </svg>
-                  Restaurar
-                </button>
-              </div>
-
-              <!-- Controle de Tamanho do Pincel -->
-              <div class="flex items-center gap-1.5 shrink-0 ml-auto sm:ml-2">
-                <span class="font-medium whitespace-nowrap text-[11px] sm:text-xs" [ngClass]="isDarkMode() ? 'text-zinc-400' : 'text-gray-600'">Tamanho:</span>
-                <input type="range" [min]="5" [max]="80" [value]="brushSize()" (input)="brushSize.set(+$any($event.target).value)" 
-                       class="w-16 sm:w-24 accent-brand-pink h-1.5 rounded-lg appearance-none cursor-pointer shrink-0"
-                       [ngClass]="isDarkMode() ? 'bg-zinc-800' : 'bg-gray-200'">
-                <span class="font-mono text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 rounded shrink-0"
-                      [ngClass]="isDarkMode() ? 'bg-zinc-800 text-white' : 'bg-gray-200 text-gray-800'">{{ brushSize() }}px</span>
-              </div>
-            </div>
-            
-            <!-- Linha 2 no Mobile: Zoom + Histórico Undo/Redo/Original -->
-            <div class="flex items-center justify-between sm:justify-start gap-1.5 sm:gap-2 w-full sm:w-auto shrink-0 pt-1 sm:pt-0 border-t sm:border-t-0"
-                 [ngClass]="isDarkMode() ? 'border-zinc-800/80' : 'border-gray-200/80'">
-              
-              <!-- Zoom -->
-              <div class="flex items-center gap-1 shrink-0">
-                <span class="font-medium whitespace-nowrap text-[11px]" [ngClass]="isDarkMode() ? 'text-zinc-400' : 'text-gray-600'">Zoom:</span>
-                <span class="font-mono font-medium px-1.5 py-0.5 rounded text-[10px]"
-                      [ngClass]="isDarkMode() ? 'bg-zinc-800 text-white' : 'bg-gray-200 text-gray-800'">
-                  {{ (zoom() * 100).toFixed(0) }}%
-                </span>
-                @if (zoom() !== 1.0) {
-                  <button (click)="resetZoom()" title="Resetar Zoom"
-                          class="px-1 py-0.5 rounded text-[10px] font-semibold text-brand-pink hover:underline shrink-0">
-                    Reset
-                  </button>
-                }
-              </div>
-
-              <!-- Histórico -->
-              <div class="flex items-center gap-1 shrink-0 ml-auto sm:ml-2">
-                <button (click)="undo()" [disabled]="!canUndo()"
-                        title="Desfazer (Ctrl+Z)"
-                        class="px-2 py-1 rounded-lg font-medium transition-all flex items-center gap-1 border disabled:opacity-40 disabled:cursor-not-allowed shrink-0 whitespace-nowrap text-[11px]"
-                        [ngClass]="isDarkMode() ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border-zinc-700/60' : 'bg-white hover:bg-gray-100 text-gray-700 border-gray-300 shadow-xs'">
-                  <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a5 5 0 015 5v2m0 0l-4-4m4 4l4-4" transform="scale(-1, 1) translate(-24, 0)" />
-                  </svg>
-                  <span>Desfazer</span>
-                </button>
-
-                <button (click)="redo()" [disabled]="!canRedo()"
-                        title="Refazer"
-                        class="px-2 py-1 rounded-lg font-medium transition-all flex items-center gap-1 border disabled:opacity-40 disabled:cursor-not-allowed shrink-0 whitespace-nowrap text-[11px]"
-                        [ngClass]="isDarkMode() ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border-zinc-700/60' : 'bg-white hover:bg-gray-100 text-gray-700 border-gray-300 shadow-xs'">
-                  <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a5 5 0 015 5v2m0 0l-4-4m4 4l4-4" />
-                  </svg>
-                  <span>Refazer</span>
-                </button>
-
-                <button (click)="resetMaskToInitial()"
-                        title="Restaurar recorte original da IA"
-                        class="px-2 py-1 rounded-lg font-medium transition-all flex items-center gap-1 shrink-0 whitespace-nowrap text-[11px]"
-                        [ngClass]="isDarkMode() ? 'bg-zinc-800/60 hover:bg-zinc-800 text-zinc-400 hover:text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-600'">
-                  <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                  </svg>
-                  <span class="hidden sm:inline">Original</span>
-                </button>
-              </div>
-
-            </div>
-
-          </div>
-
-          
-          <!-- Canvas Container de Retoque com Escala Proporcional Confortável -->
-          <div id="editorContainer"
-               class="relative flex-1 overflow-hidden flex items-center justify-center p-2 sm:p-6 cursor-none min-h-0 select-none"
-               [ngClass]="isDarkMode() ? 'bg-zinc-950' : 'bg-gray-100'"
-               (wheel)="onWheel($event)"
-               (mousedown)="onCanvasContainerMouseDown($event)"
-               (mouseup)="onCanvasContainerMouseUp()"
-               (mousemove)="onUnifiedMouseMove($event)"
-               (mouseleave)="hideCursor()"
-               (touchstart)="onUnifiedTouchStart($event)"
-               (touchmove)="onUnifiedTouchMove($event)"
-               (touchend)="endDraw()"
-               (touchcancel)="endDraw()"
-               (contextmenu)="$event.preventDefault()">
-              
-             <!-- Moldura com Fundo de Estúdio e Zoom Interativo -->
-             <div class="relative shadow-2xl border rounded-lg overflow-hidden max-h-full max-w-full bg-white flex items-center justify-center transition-transform duration-75 origin-center pointer-events-none"
-                  [ngClass]="isDarkMode() ? 'border-zinc-800' : 'border-gray-300'"
-                  [style.transform]="'translate(' + panX() + 'px, ' + panY() + 'px) scale(' + zoom() + ')'">
-
-                <!-- Camada 1 (Estática): Fundo de Referência Renderizado 1x só -->
-                <canvas id="editorBgCanvas" 
-                        class="absolute inset-0 w-full h-full block pointer-events-none"></canvas>
-
-                <!-- Camada 2 (Ativa): Canvas Transparente com Pintura Direta Ultra-Rápida na GPU -->
-                <canvas id="editorCanvas" 
-                        class="relative block max-w-full max-h-[58vh] sm:max-h-[72vh] w-auto h-auto pointer-events-none"></canvas>
-              </div>
-
-              <!-- Cursor Preview Fixo no Viewport (Zero distorção de Zoom e 100% alinhado com o Mouse) -->
-              @if (showBrushCursor()) {
-                <div class="pointer-events-none absolute rounded-full border border-black shadow-[0_0_0_1.5px_white] z-50 mix-blend-difference"
-                     [style.width.px]="brushSize() * 2"
-                     [style.height.px]="brushSize() * 2"
-                     [style.left.px]="cursorX() - brushSize()"
-                     [style.top.px]="cursorY() - brushSize()"></div>
-              }
-           </div>
-
-         </div>
-
-
-       </div>
-     </div>
-   }
-
+  <!-- ═══ Modal Editor ═══ -->
+  @if (store.editingItem()) {
+    <app-editor-modal
+      [item]="store.editingItem()!"
+      (close)="store.setEditingItem(null)">
+    </app-editor-modal>
+  }
 </div>

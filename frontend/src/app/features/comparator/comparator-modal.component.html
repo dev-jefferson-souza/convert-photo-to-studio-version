@@ -1,0 +1,94 @@
+<app-modal-backdrop #modalComp maxWidth="max-w-4xl" (closed)="close.emit()">
+  <!-- Header do modal projetado no slot modal-header -->
+  <div modal-header class="flex items-center justify-between px-4 sm:px-6 py-3 sm:py-3.5 border-b min-w-0 shrink-0"
+       [ngClass]="store.isDarkMode() ? 'border-zinc-800 bg-zinc-950/80' : 'border-gray-200 bg-gray-50/80'">
+    <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 mr-3">
+      <div class="w-2.5 h-2.5 rounded-full bg-brand-pink animate-pulse shrink-0"></div>
+      <div class="min-w-0 flex-1">
+        <h2 class="text-sm sm:text-base font-semibold truncate"
+            [title]="item().fileName"
+            [ngClass]="store.isDarkMode() ? 'text-white' : 'text-gray-800'">
+          Comparador Antes & Depois (Alinhamento 1:1)
+        </h2>
+        <p class="text-[11px] sm:text-xs mt-0.5 truncate"
+           [title]="item().fileName + ' · Arraste o divisor para inspecionar os detalhes do recorte'"
+           [ngClass]="store.isDarkMode() ? 'text-zinc-400' : 'text-gray-400'">
+          {{ item().fileName }} · Arraste o divisor para inspecionar os detalhes do recorte
+        </p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+      <app-button variant="secondary" size="sm" icon="sliders" (clicked)="onAdjustInEditor()">
+        <span class="hidden sm:inline">Ajustar no Editor</span>
+        <span class="sm:hidden">Ajustar</span>
+      </app-button>
+
+      <app-button variant="primary" size="sm" icon="download" (clicked)="onDownload()">
+        <span class="hidden sm:inline">Baixar Foto</span>
+        <span class="sm:hidden">Baixar</span>
+      </app-button>
+
+      <app-button variant="ghost" size="icon" icon="x-lg" title="Fechar" (clicked)="modalComp.close()">
+      </app-button>
+    </div>
+  </div>
+
+  <!-- Container do Slider Comparador 1:1 no slot de corpo -->
+  <div class="flex-1 w-full min-h-0 flex items-center justify-center p-2 sm:p-4 overflow-hidden">
+    <div class="comparator-container relative aspect-[4/5] h-full max-h-full max-w-full mx-auto overflow-hidden cursor-col-resize select-none rounded-xl shadow-2xl border flex items-center justify-center transition-colors"
+         [ngClass]="store.isDarkMode() ? 'bg-zinc-950 border-zinc-800' : 'bg-gray-50 border-gray-200 shadow-md'"
+         (mousedown)="onSliderMouseDown($event)"
+         (touchstart)="onSliderTouchStart($event)">
+
+      @if (isAligning() || !alignedOriginalPreview()) {
+        <div class="w-full h-full flex flex-col items-center justify-center p-6 fade-in"
+             [ngClass]="store.isDarkMode() ? 'bg-zinc-950' : 'bg-gray-50'">
+          <app-spinner size="lg" [showCenterPulse]="true"></app-spinner>
+          <div class="text-center mt-3">
+            <span class="text-xs font-semibold" [ngClass]="store.isDarkMode() ? 'text-white' : 'text-gray-800'">
+              Preparando alinhamento pixel a pixel...
+            </span>
+            <p class="text-[11px] mt-1" [ngClass]="store.isDarkMode() ? 'text-zinc-400' : 'text-gray-500'">
+              Garantindo proporção e perspectiva 1:1
+            </p>
+          </div>
+        </div>
+      } @else {
+        <!-- Imagem Resultado Studio (Fundo) -->
+        <img [src]="item().processedImage!"
+             class="w-full h-full object-contain pointer-events-none fade-in"
+             alt="Resultado Studio" draggable="false">
+
+        <!-- Imagem Original Alinhada 1:1 (Frente cortada por clip-path) -->
+        <div class="absolute inset-0 flex items-center justify-center pointer-events-none fade-in"
+             [style.clip-path]="'inset(0 ' + (100 - sliderPosition()) + '% 0 0)'">
+          <img [src]="alignedOriginalPreview()!"
+               class="w-full h-full object-contain pointer-events-none"
+               alt="Original Alinhado" draggable="false">
+        </div>
+
+        <!-- Linha Divisória do Slider -->
+        <div class="absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_10px_rgba(0,0,0,0.6)] z-20 pointer-events-none"
+             [style.left.%]="sliderPosition()">
+          <!-- Handle Redondo com Ícone -->
+          <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-10 h-10 rounded-full bg-white shadow-2xl flex items-center justify-center border border-zinc-300 pointer-events-none text-zinc-700">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
+            </svg>
+          </div>
+        </div>
+
+        <!-- Labels Indicadoras -->
+        <div class="absolute top-3 left-3 px-3 py-1 rounded-lg text-xs font-bold backdrop-blur-md z-20 pointer-events-none border"
+             [ngClass]="store.isDarkMode() ? 'bg-black/60 text-white border-white/10' : 'bg-white/85 text-gray-800 border-gray-300 shadow-sm'">
+          Original (com fundo)
+        </div>
+        <div class="absolute top-3 right-3 px-3 py-1 rounded-lg text-xs font-bold bg-brand-pink/90 text-white backdrop-blur-md z-20 pointer-events-none shadow-md">
+          Studio Pro (recortado)
+        </div>
+      }
+
+    </div>
+  </div>
+</app-modal-backdrop>

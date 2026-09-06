@@ -1,0 +1,227 @@
+<app-modal-backdrop #modalComp maxWidth="max-w-5xl" (closed)="close.emit()">
+  <!-- Header do Editor projetado no slot modal-header -->
+  <div modal-header
+       class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-2.5 sm:p-4 border-b min-w-0 shrink-0"
+       [ngClass]="store.isDarkMode() ? 'border-zinc-800 bg-zinc-950' : 'border-gray-200 bg-gray-50'"
+       (window:keydown)="handleKeyDown($event)"
+       (window:resize)="onWindowResize()">
+
+    <!-- Linha Superior no Mobile (Título + Ações Cancelar / Salvar) -->
+    <div class="flex items-center justify-between gap-2 min-w-0 w-full sm:w-auto">
+      <div class="min-w-0">
+        <h3 class="font-bold text-sm sm:text-base md:text-lg truncate" [ngClass]="store.isDarkMode() ? 'text-white' : 'text-gray-800'">
+          Editor Studio Pro
+        </h3>
+        <p class="text-xs truncate hidden md:block" [ngClass]="store.isDarkMode() ? 'text-zinc-400' : 'text-gray-500'">
+          Ajuste o enquadramento, escala e detalhes finos da foto.
+        </p>
+      </div>
+
+      <!-- Ações no Mobile -->
+      <div class="flex items-center gap-1.5 shrink-0 sm:hidden">
+        <app-button variant="ghost" size="sm" (clicked)="modalComp.close()">
+          Cancelar
+        </app-button>
+        <app-button variant="primary" size="sm" icon="check-lg" (clicked)="saveEdit()">
+          Salvar
+        </app-button>
+      </div>
+    </div>
+
+    <!-- Abas do Editor -->
+    <div class="flex rounded-xl p-1 border w-full sm:w-auto shrink-0 justify-center"
+         [ngClass]="store.isDarkMode() ? 'bg-zinc-900 border-zinc-800' : 'bg-gray-100 border-gray-200'">
+      <button
+        (click)="switchTab('framing')"
+        type="button"
+        [class.bg-gradient-to-r]="editorTab() === 'framing'"
+        [class.from-brand-pink]="editorTab() === 'framing'"
+        [class.to-[#ff3b8f]]="editorTab() === 'framing'"
+        [class.text-white]="editorTab() === 'framing'"
+        [class.shadow-md]="editorTab() === 'framing'"
+        [class.text-zinc-400]="editorTab() !== 'framing' && store.isDarkMode()"
+        [class.text-gray-500]="editorTab() !== 'framing' && !store.isDarkMode()"
+        class="flex-1 sm:flex-initial px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap">
+        <i class="bi bi-crop text-xs shrink-0"></i>
+        <span>Enquadramento</span>
+      </button>
+
+      <button
+        (click)="switchTab('brush')"
+        type="button"
+        [class.bg-gradient-to-r]="editorTab() === 'brush'"
+        [class.from-brand-pink]="editorTab() === 'brush'"
+        [class.to-[#ff3b8f]]="editorTab() === 'brush'"
+        [class.text-white]="editorTab() === 'brush'"
+        [class.shadow-md]="editorTab() === 'brush'"
+        [class.text-zinc-400]="editorTab() !== 'brush' && store.isDarkMode()"
+        [class.text-gray-500]="editorTab() !== 'brush' && !store.isDarkMode()"
+        class="flex-1 sm:flex-initial px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap">
+        <i class="bi bi-brush text-xs shrink-0"></i>
+        <span>Retoque</span>
+      </button>
+    </div>
+
+    <!-- Ações no Desktop -->
+    <div class="hidden sm:flex items-center gap-3 shrink-0">
+      <app-button variant="ghost" size="md" (clicked)="modalComp.close()">
+        Cancelar
+      </app-button>
+      <app-button variant="primary" size="md" icon="check-lg" (clicked)="saveEdit()">
+        Salvar Ajustes
+      </app-button>
+    </div>
+  </div>
+
+  <!-- Corpo do Modal: Loading ou Conteúdo das Abas -->
+  @if (isLoading()) {
+    <div class="flex-1 w-full h-full flex flex-col items-center justify-center p-6 fade-in"
+         [ngClass]="store.isDarkMode() ? 'bg-zinc-950 text-white' : 'bg-gray-100 text-gray-800'">
+      <app-spinner size="lg" [showCenterPulse]="true"></app-spinner>
+      <div class="text-center mt-3">
+        <span class="text-xs font-semibold">
+          Carregando estúdio e enquadramento...
+        </span>
+        <p class="text-[11px] mt-1" [ngClass]="store.isDarkMode() ? 'text-zinc-400' : 'text-gray-500'">
+          Preparando geometria e proporção 4:5
+        </p>
+      </div>
+    </div>
+  } @else {
+    <!-- ═══ ABA 1: ENQUADRAMENTO & POSIÇÃO ═══ -->
+    <div class="flex-1 w-full h-full flex flex-col min-h-0" [class.hidden]="editorTab() !== 'framing'">
+      <!-- Subcomponente: Painel de Enquadramento -->
+      <app-framing-panel
+        [framingScale]="framingScale()"
+        [snapEnabled]="snapEnabled()"
+        [isDarkMode]="store.isDarkMode()"
+        (scaleChange)="setFramingScale($event)"
+        (adjustScale)="adjustFramingScale($event)"
+        (toggleSnap)="snapEnabled.set(!snapEnabled())"
+        (alignCenter)="alignHorizontalCenter()"
+        (alignBottom)="alignBottom()"
+        (alignTop)="alignTop()"
+        (resetFraming)="resetFraming()">
+      </app-framing-panel>
+
+      <!-- Canvas Interativo de Enquadramento com Réguas -->
+      <div
+        class="relative flex-1 w-full overflow-hidden flex items-center justify-center p-2 sm:p-6 select-none"
+        style="container-type: size;"
+        [ngClass]="store.isDarkMode() ? 'bg-zinc-950' : 'bg-gray-100'"
+        (wheel)="onFramingWheel($event)">
+
+        <!-- Badge de Snap Ativo -->
+        @if (isSnapActiveX() || isSnapActiveY()) {
+          <div class="absolute top-4 z-30 px-3.5 py-1 bg-brand-pink/90 text-white text-xs font-bold rounded-full shadow-lg backdrop-blur-sm animate-pulse flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+            {{ isSnapActiveX() ? snapLabelX() : snapLabelY() }}
+          </div>
+        }
+
+        <!-- Container do Canvas com Réguas estilo Studio -->
+        <div
+          class="relative shadow-2xl border rounded-lg overflow-hidden bg-white flex items-center justify-center cursor-grab active:cursor-grabbing group select-none shrink-0"
+          [ngClass]="store.isDarkMode() ? 'border-zinc-800' : 'border-gray-300'"
+          style="width: min(100cqw, calc(100cqh * 0.8)); aspect-ratio: 4 / 5;">
+
+          <!-- Réguas Graduadas (Top e Left) -->
+          <div class="absolute top-0 left-0 right-0 h-4 bg-zinc-900/10 border-b border-black/5 pointer-events-none flex justify-between px-2 text-[8px] text-zinc-400 font-mono z-10">
+            <span>0</span><span>270</span><span>540</span><span>810</span><span>1080</span>
+          </div>
+          <div class="absolute top-0 bottom-0 left-0 w-4 bg-zinc-900/10 border-r border-black/5 pointer-events-none flex flex-col justify-between py-2 text-[8px] text-zinc-400 font-mono items-center z-10">
+            <span>0</span><span>337</span><span>675</span><span>1012</span><span>1350</span>
+          </div>
+
+          <!-- Canvas Real 1080x1350 -->
+          <canvas
+            #framingCanvasElement
+            (mousedown)="onFramingMouseDown($event)"
+            (mousemove)="onFramingMouseMove($event)"
+            (mouseup)="onFramingMouseUp()"
+            (mouseleave)="onFramingMouseUp()"
+            (touchstart)="onFramingMouseDown($event)"
+            (touchmove)="onFramingMouseMove($event)"
+            (touchend)="onFramingMouseUp()"
+            class="w-full h-full block touch-none"></canvas>
+
+          <!-- Dica de Arraste flutuante -->
+          <div class="text-center absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/60 text-white text-[11px] font-medium backdrop-blur-sm pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity z-20">
+            Clique e arraste para posicionar,<br> use o scroll para ajustar a escala
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ═══ ABA 2: RETOQUE / BORRACHA ═══ -->
+    <div class="flex-1 w-full h-full flex flex-col min-h-0" [class.hidden]="editorTab() !== 'brush'">
+      <!-- Subcomponente: Painel do Pincel -->
+      <app-brush-panel
+        [brushMode]="brushMode()"
+        [brushSize]="brushSize()"
+        [zoom]="zoom()"
+        [canUndo]="canUndo()"
+        [canRedo]="canRedo()"
+        [isDarkMode]="store.isDarkMode()"
+        (setBrushMode)="brushMode.set($event)"
+        (setBrushSize)="brushSize.set($event)"
+        (changeZoom)="changeZoom($event)"
+        (resetZoom)="resetZoom()"
+        (undo)="undo()"
+        (redo)="redo()"
+        (resetMask)="resetMaskToInitial()">
+      </app-brush-panel>
+
+      <!-- Canvas Container de Retoque com Escala Proporcional Confortável -->
+      <div
+        class="relative flex-1 w-full overflow-hidden flex items-center justify-center p-2 sm:p-6 min-h-0 select-none touch-none"
+        style="container-type: size;"
+        [class.cursor-none]="brushMode() !== 'pan'"
+        [class.cursor-grab]="brushMode() === 'pan' && !isDraggingPan()"
+        [class.cursor-grabbing]="brushMode() === 'pan' && isDraggingPan()"
+        [ngClass]="store.isDarkMode() ? 'bg-zinc-950' : 'bg-gray-100'"
+        (wheel)="onWheel($event)"
+        (mousedown)="onCanvasContainerMouseDown($event)"
+        (mouseup)="onCanvasContainerMouseUp()"
+        (mousemove)="onUnifiedMouseMove($event)"
+        (mouseleave)="hideCursor()"
+        (touchstart)="onUnifiedTouchStart($event)"
+        (touchmove)="onUnifiedTouchMove($event)"
+        (touchend)="onUnifiedTouchEnd($event)"
+        (touchcancel)="onUnifiedTouchEnd($event)"
+        (contextmenu)="$event.preventDefault()">
+
+        <!-- Moldura com Fundo de Estúdio e Zoom Interativo -->
+        <div
+          class="relative shadow-2xl border rounded-lg overflow-hidden bg-white flex items-center justify-center transition-transform duration-75 origin-center pointer-events-none shrink-0"
+          [ngClass]="store.isDarkMode() ? 'border-zinc-800' : 'border-gray-300'"
+          [style.width]="'min(100cqw, calc(100cqh * ' + editorRatioNumber() + '))'"
+          [style.aspect-ratio]="editorAspectRatio()"
+          [style.transform]="'translate(' + panX() + 'px, ' + panY() + 'px) scale(' + zoom() + ')'">
+
+          <!-- Camada 1 (Estática): Fundo de Referência Renderizado 1x só -->
+          <canvas
+            #editorBgCanvasElement
+            class="absolute inset-0 w-full h-full block pointer-events-none"></canvas>
+
+          <!-- Camada 2 (Ativa): Canvas Transparente com Pintura Direta Ultra-Rápida na GPU -->
+          <canvas
+            #editorCanvasElement
+            class="absolute inset-0 w-full h-full block pointer-events-none"></canvas>
+        </div>
+
+        <!-- Cursor Preview Fixo no Viewport -->
+        @if (showBrushCursor()) {
+          <div
+            class="pointer-events-none absolute top-0 left-0 rounded-full border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.8)] z-50 will-change-transform"
+            [style.width.px]="brushSize() * 2"
+            [style.height.px]="brushSize() * 2"
+            [style.transform]="'translate3d(' + (cursorX() - brushSize()) + 'px, ' + (cursorY() - brushSize()) + 'px, 0)'"></div>
+        }
+      </div>
+    </div>
+  }
+</app-modal-backdrop>
