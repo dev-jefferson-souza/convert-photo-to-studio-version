@@ -26,9 +26,10 @@ Built to solve a real workflow bottleneck for an online clothing store: manually
 ![Batch Processing](docs/screenshots/02-batch-processing.png)
 ![Batch Studio Results](docs/screenshots/03-batch-results.png)
 
-### Editor Studio Pro & Before/After Comparator
-![Editor Studio Pro](docs/screenshots/04-editor-studio-pro.png)
-![Before and After Comparator](docs/screenshots/05-before-after-comparator.png)
+### Editor Studio Pro (Enquadramento & Retoque) & Before/After Comparator
+![Editor Studio Pro - Enquadramento](docs/screenshots/04-editor-enquadramento.png)
+![Editor Studio Pro - Retoque](docs/screenshots/05-editor-retoque.png)
+![Before and After Comparator](docs/screenshots/06-before-after-comparator.png)
 
 ## Project Structure
 
