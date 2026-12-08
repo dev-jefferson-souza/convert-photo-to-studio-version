@@ -1,59 +1,64 @@
-# StudioApp
+# Studiofy — AI Product Photo Studio (`convert-photo-to-studio-version`)
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.11.
+Web & desktop application built to automate e-commerce apparel photo standardization—removing backgrounds, aligning subjects to studio framing, and providing manual retouching tools **100% in the browser**.
 
-## Development server
+**Live Demo:** [convert-photo-to-studio-version.vercel.app](https://convert-photo-to-studio-version.vercel.app/)
 
-To start a local development server, run:
+## Why I Built This
 
-```bash
-ng serve
+Built to solve a real workflow bottleneck for an online clothing store: manually removing backgrounds, centering, and standardizing product photos took around **~50 seconds per photo**. With **Studiofy**, photos are processed in batches directly in the browser and come out standardized in **≤ 5 seconds** (in production, after initial client-side model load, subsequent photos process in **~0.9s each**).
+
+## Key Features
+
+- **100% Client-Side Batch Processing:** Upload multiple images at once (`PNG`, `JPG`, `WebP`, `AVIF`) with zero server cost via `@huggingface/transformers`.
+- **Automatic Studio Framing:** Standardizes outputs to a clean studio canvas (`1080×1350`) with `1440p` / `Original` export resolution toggle and light/dark UI themes.
+- **Editor Studio Pro:** Fine-tune framing with alignment rulers, scale slider, lock toggle, and snap presets (`Centro`, `Base`, `Topo`), plus a **Retoque** brush (`Borracha` / `Restaurar`, adjustable brush size, zoom, undo/redo).
+- **1:1 Before & After Comparator:** Interactive split-slider modal to inspect cutout edges against the original photo.
+- **Instant Batch Export:** Download individual cutouts or export all processed images together as a ZIP archive (`jszip`).
+- **Desktop & Optional GPU Backend:** Includes Tauri v2 desktop wrapper (`src-tauri/`) and an optional FastAPI + `rembg` CUDA backend (`backend/`).
+
+## Screenshots
+
+### Landing & Batch Upload
+![Studiofy Landing Screen](docs/screenshots/01-landing.png)
+
+### Live Batch Processing & Results (`3 photos in 8.9s total`)
+![Batch Processing](docs/screenshots/02-batch-processing.png)
+![Batch Studio Results](docs/screenshots/03-batch-results.png)
+
+### Editor Studio Pro & Before/After Comparator
+![Editor Studio Pro](docs/screenshots/04-editor-studio-pro.png)
+![Before and After Comparator](docs/screenshots/05-before-after-comparator.png)
+
+## Project Structure
+
+```text
+├── frontend/                  # Angular 21 + Tailwind CSS + @huggingface/transformers + jszip
+│   └── src/app/
+│       ├── core/              # API service and reactive PhotoStudioStore
+│       ├── features/
+│       │   ├── upload/        # Multi-file drag-and-drop dropzone
+│       │   ├── gallery/       # Side-by-side originals & studio results grid
+│       │   ├── editor/        # Editor Studio Pro (framing rulers + retouch brush + compositor)
+│       │   └── comparator/    # 1:1 Before & After split slider modal
+│       └── shared/            # Reusable UI components, models, canvas & ZIP utilities
+├── backend/                   # Optional FastAPI + rembg (ONNX Runtime GPU) + Hugging Face Space app
+└── src-tauri/                 # Tauri v2 desktop app configuration
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+## Tech Stack
 
-## Code scaffolding
+- **Front-end:** Angular 21, TypeScript 5.9, RxJS 7.8, Tailwind CSS v3, Bootstrap Icons
+- **In-Browser AI & Export:** `@huggingface/transformers`, HTML5 Canvas, `jszip`
+- **Testing & Quality:** Vitest 4, Prettier
+- **Desktop & Optional Back-end:** Tauri v2, Python, FastAPI, `rembg`, ONNX Runtime GPU
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+## Getting Started (Frontend)
 
 ```bash
-ng generate --help
+cd frontend
+npm install
+npm start
 ```
 
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Open `http://localhost:4200/` in your browser.
